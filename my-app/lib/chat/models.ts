@@ -1,63 +1,40 @@
 // Model registry + difficulty routing for the companion.
-// Resolves which Mistral model answers a turn: a one-turn override wins,
-// then a pinned per-thread preference, then difficulty-based auto-routing
-// on `auto`, then the default tier. The hybrid classifier scores a message
-// with a cheap heuristic and only spends a mistral-small call when the
-// score lands in a borderline band.
+// Resolves which model answers a turn: a one-turn override wins, then a pinned
+// per-thread preference, then difficulty-based auto-routing on `auto`, then the
+// default tier. The hybrid classifier scores a message with a cheap heuristic
+// and only spends a small-model call when the score lands in a borderline band.
+//
+// 2026-11-03 — Mistral free-plan entitlement change: the flagship aliases
+// (mistral-small/medium/large-latest, mistral-medium-3-5) now return 429 with
+// `x-ratelimit-limit-req-minute: 0` (or 403 tier_not_allowed), so every tier is
+// pinned to `ministral-14b-latest` — the strongest model still entitled on the
+// free plan (30 req/min, 262K context, native function calling). The tier names
+// stay so the UI, per-thread preference, and difficulty classifier are
+// unchanged; they now all resolve to the same model. The local Ollama
+// substrate override still wins.
 
-import { mistralTurn, getNarrowSubstrate } from "@/lib/chat/mistral"
+import { mistralTurn } from "@/lib/chat/mistral"
 
 export type ModelTier = "small" | "medium" | "large"
 export type ModelPreference = "auto" | ModelTier
 export type DifficultyBand = "easy" | "medium" | "hard"
 
-// Advisor phase B8 Q7 substrate check: when OLLAMA_MODEL is set, every tier
-// resolves to the local Ollama tag (e.g. glm5.2) so the route's reported modelId
-// (surfaced to the UI via the { type: "model" } SSE event) and the model sent
-// to the client both reflect the actual reasoning model in use. When unset,
-// the Mistral tier map is unchanged. This mirrors the client-side coercion in
-// lib/chat/mistral.ts (which also forces the request model to OLLAMA_MODEL
-// regardless of the per-call model id).
+// Local Ollama substrate override (advisor phase B8 Q7): when OLLAMA_MODEL is
+// set, every tier resolves to the local Ollama tag (e.g. glm5.2) so the route's
+// reported modelId (surfaced to the UI via the { type: "model" } SSE event) and
+// the model sent to the client both reflect the actual local model in use.
+// This mirrors the client-side coercion in lib/chat/mistral.ts (which also
+// forces the request model to OLLAMA_MODEL regardless of the per-call model id).
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL
 
-// Advisor phase B8 Q7 substrate check (Mistral in-place reasoning, option 2
-// Path A): when COMPANION_REASONING_EFFORT is set, the full-review tier
-// (`large`) is rerouted to a reasoning-capable Mistral model (default
-// `mistral-medium-3-5`; override via MISTRAL_REASONING_MODEL). small/medium are
-// left on the non-reasoning Mistral map so the root-level `reasoning_effort`
-// param (sent by lib/chat/mistral.ts via isReasoningModel) never reaches a
-// model that rejects it (mistral-medium-latest, mistral-large-latest). Dormant
-// when unset — the production Mistral path is identical to before. Ollama
-// (OLLAMA_MODEL) takes precedence over this substrate. See
-// ai-advisor/refinement-03-fiction-examples-extension/eval/lane-decision-research.md.
-const COMPANION_REASONING_EFFORT = process.env.COMPANION_REASONING_EFFORT
-const MISTRAL_REASONING_MODEL = process.env.MISTRAL_REASONING_MODEL || "mistral-medium-3-5"
-
-// Advisor phase B9 Q3 — narrow-scope substrate override. When
-// COMPANION_NARROW_SUBSTRATE=model|effort is set (e.g. "mistral-medium-3-5|high"
-// or "mistral-medium-3-5|none"), the medium tier resolves to `model` so the
-// three-arm matched narrow-scope A/B test (baseline mistral-medium-latest /
-// 3.5+high / 3.5+none) can run with no prompt, tool, cap, or security change.
-// lib/chat/mistral.ts sends the matching `effort` as reasoning_effort for that
-// model. Dormant when unset (null) → medium stays mistral-medium-latest, the
-// unchanged prod default. Read once at module eval (same pattern as the other
-// substrate env reads); the parser itself is env-at-call-time and unit-tested
-// in companion-reasoning-substrate.test.ts. See VERDICT-phaseB9.md Q3.
-const NARROW_MODEL = getNarrowSubstrate()?.model
+// The single Mistral model the free plan still entitles (verified live
+// 2026-11-03: HTTP 200, tools + 262K context). Change this one constant to
+// move every tier at once.
+export const COMPANION_MODEL = "ministral-14b-latest"
 
 export const MODEL_TIERS: Record<ModelTier, string> = OLLAMA_MODEL
   ? { small: OLLAMA_MODEL, medium: OLLAMA_MODEL, large: OLLAMA_MODEL }
-  : COMPANION_REASONING_EFFORT
-    ? {
-        small: "mistral-small-latest",
-        medium: NARROW_MODEL ?? "mistral-medium-latest",
-        large: MISTRAL_REASONING_MODEL,
-      }
-    : {
-        small: "mistral-small-latest",
-        medium: NARROW_MODEL ?? "mistral-medium-latest",
-        large: "mistral-large-latest",
-      }
+  : { small: COMPANION_MODEL, medium: COMPANION_MODEL, large: COMPANION_MODEL }
 
 export const DEFAULT_TIER: ModelTier = "medium"
 

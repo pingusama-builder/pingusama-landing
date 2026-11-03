@@ -101,7 +101,11 @@ export function getMistralApiKey(): string {
 }
 
 export function getMistralModel(): string {
-  return process.env.MISTRAL_MODEL || "mistral-medium-latest"
+  // 2026-11-03: the flagship free-plan aliases (mistral-medium-latest etc.)
+  // return 429 with x-ratelimit-limit-req-minute: 0. Ministral 14B is the
+  // strongest model still entitled on the free plan. Keep in sync with
+  // COMPANION_MODEL in lib/chat/models.ts.
+  return process.env.MISTRAL_MODEL || "ministral-14b-latest"
 }
 
 // ── Mistral in-place reasoning substrate check (advisor phase B8 Q7) ──────

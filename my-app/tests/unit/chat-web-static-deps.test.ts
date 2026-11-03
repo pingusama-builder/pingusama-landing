@@ -183,9 +183,10 @@ describe("web_search + web-trigger — the new auto-search-decision surface", ()
     expect(code).toMatch(/gateWebSave/)
     expect(code).toMatch(/saveSource\s*=\s*["']web["']/)
     expect(code).toMatch(/source:\s*saveSource/)
-    // The reasoning gate uses the reasoning model via mistralTurn (not a tool
-    // call, not a stream) — and only on the web-touched branch.
-    expect(code).toMatch(/getReasoningModel/)
+    // The second-model gate uses MODEL_TIERS.large via mistralTurn (not a tool
+    // call, not a stream) — and only on the web-touched branch. (2026-11-03:
+    // every tier is pinned to the free-plan-entitled ministral-14b-latest.)
+    expect(code).toMatch(/MODEL_TIERS\.large/)
     // And a refused gate never reaches saveMemory on that branch.
     expect(code).toMatch(/Web→memory save refused/)
   })

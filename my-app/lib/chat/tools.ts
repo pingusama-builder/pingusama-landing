@@ -10,6 +10,7 @@ import {
   type WebResearchRun,
 } from "@/lib/db/chat"
 import type { ModelPreference, ModelTier } from "@/lib/chat/models"
+import { MODEL_TIERS } from "@/lib/chat/models"
 import { refreshAwareness, readCode, type SiteCategory } from "@/lib/chat/awareness"
 import { readPostForTool } from "@/lib/chat/post-read"
 import {
@@ -23,8 +24,6 @@ import {
 } from "@/lib/chat/tavily-search"
 import {
   mistralTurn,
-  getReasoningModel,
-  reasoningEffortForModel,
   type MistralTool,
 } from "@/lib/chat/mistral"
 
@@ -271,10 +270,13 @@ async function gateWebSave(
   if (!corroborated) {
     return { ok: false, reason: "insufficient corroboration to save a web-derived fact." }
   }
-  // Layer 2 — reasoning-model confidence pass on a substrate that can reason.
+  // Layer 2 — second-model confidence pass. 2026-11-03: pinned to the same
+  // entitled free-plan model as every tier (ministral-14b, non-reasoning), so
+  // no reasoning_effort is sent. MODEL_TIERS.large keeps this in sync with the
+  // rest of the companion if the tier map moves again.
   try {
     const acc = await mistralTurn({
-      model: getReasoningModel(),
+      model: MODEL_TIERS.large,
       messages: [
         { role: "system", content: WEB_SAVE_SYSTEM },
         {
@@ -283,7 +285,6 @@ async function gateWebSave(
         },
       ],
       maxTokens: WEB_SAVE_REASONING_MAX_TOKENS,
-      reasoningEffort: reasoningEffortForModel(getReasoningModel()) ?? undefined,
     })
     const parsed = parseGateJson(acc.content)
     const save = parsed?.save === true

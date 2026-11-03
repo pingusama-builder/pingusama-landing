@@ -129,10 +129,13 @@ describe("Mistral reasoning substrate — source wiring (covers)", () => {
     expect(mistralSrc).toContain("getReasoningEffort")
   })
 
-  it("the large/review tier is rerouted to the reasoning model in models.ts", () => {
-    expect(modelsSrc).toContain("COMPANION_REASONING_EFFORT")
-    expect(modelsSrc).toContain("MISTRAL_REASONING_MODEL")
-    expect(modelsSrc).toContain("mistral-medium-3-5")
+  it("pins the large/review tier to the free-plan-entitled model (reasoning reroute retired 2026-11-03)", () => {
+    // The free plan no longer entitles mistral-medium-3-5, so the large tier can
+    // no longer reroute to a reasoning model. Every tier resolves to
+    // ministral-14b-latest; the reasoning_effort path stays dormant because no
+    // call site resolves to the configured reasoning model any more.
+    expect(modelsSrc).toContain("ministral-14b-latest")
+    expect(modelsSrc).not.toContain("COMPANION_REASONING_EFFORT")
   })
 
   it("the parser routes delta.content through extractTextContent (no raw += leak path)", () => {

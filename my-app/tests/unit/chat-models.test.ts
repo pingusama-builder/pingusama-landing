@@ -110,7 +110,7 @@ describe("classifyDifficultyHybrid", () => {
     expect(mistralMock.mistralTurn).not.toHaveBeenCalled()
   })
 
-  it("calls mistral-small to break ties when borderline, and uses its label", async () => {
+  it("calls the small tier to break ties when borderline, and uses its label", async () => {
     const msg = "debug and explain this snippet, then refactor it:\n```\nconst x = 1\n```"
     const heur = classifyDifficulty(msg)
     expect(heur.borderline).toBe(true)
@@ -124,9 +124,10 @@ describe("classifyDifficultyHybrid", () => {
     expect(r.via).toBe("mistral-small")
     expect(r.band).toBe("hard")
     expect(mistralMock.mistralTurn).toHaveBeenCalledTimes(1)
-    // The classifier call uses mistral-small-latest.
+    // The classifier call uses the small tier (ministral-14b-latest since the
+    // 2026-11-03 free-plan entitlement change).
     const opts = mistralMock.mistralTurn.mock.calls[0][0] as { model?: string }
-    expect(opts.model).toBe("mistral-small-latest")
+    expect(opts.model).toBe("ministral-14b-latest")
   })
 
   it("falls back to the heuristic band when the mistral-small call fails", async () => {
@@ -173,22 +174,29 @@ describe("MODEL_PREFERENCES", () => {
   })
 })
 
-// ── Advisor phase B9 Q3 ────────────────────────────────────────────────────
-// Narrow-scope substrate override: when COMPANION_NARROW_SUBSTRATE=model|effort
-// is set, the medium tier resolves to the override model (e.g.
-// mistral-medium-3-5) so the three-arm matched narrow-scope A/B test can run.
-// Dormant when unset. MODEL_TIERS is module-evaluated once (the env is read at
-// import time, same as COMPANION_REASONING_EFFORT), so the behavioral test of
-// the parser lives in companion-reasoning-substrate.test.ts (getNarrowSubstrate,
-// env-at-call-time); here we cover the wiring. See VERDICT-phaseB9.md Q3.
-describe("MODEL_TIERS — narrow-substrate override wiring (advisor phase B9 Q3)", () => {
+// ── Free-plan entitlement pin (2026-11-03) ─────────────────────────────────
+// The Mistral free plan revoked the flagship aliases (mistral-small/medium/
+// large-latest, mistral-medium-3-5 → 429 with x-ratelimit-limit-req-minute: 0).
+// Every tier must resolve to the one model still entitled — ministral-14b-latest
+// — so no tier can silently reintroduce a blocked model. MODEL_TIERS is
+// module-evaluated once at import time; the Ollama override is covered by the
+// parseOllama wiring in lib/chat/mistral.ts.
+describe("MODEL_TIERS — free-plan entitlement pin (2026-11-03)", () => {
   const modelsSrc = readFileSync(fileURLToPath(new URL("../../lib/chat/models.ts", import.meta.url)), "utf8")
 
-  it("routes the medium tier through the narrow-substrate override", () => {
-    expect(modelsSrc).toContain("getNarrowSubstrate")
-    expect(modelsSrc).toContain("COMPANION_NARROW_SUBSTRATE")
-    // The override is the fallback source for the medium tier (dormant → null →
-    // mistral-medium-latest, the unchanged prod default).
-    expect(modelsSrc).toMatch(/NARROW_MODEL\s*\?\?\s*"mistral-medium-latest"/)
+  it("pins every tier to ministral-14b-latest", () => {
+    expect(MODEL_TIERS.small).toBe("ministral-14b-latest")
+    expect(MODEL_TIERS.medium).toBe("ministral-14b-latest")
+    expect(MODEL_TIERS.large).toBe("ministral-14b-latest")
+  })
+
+  it("does not reference any revoked flagship model in the tier map", () => {
+    // Ignore comments: the header documents WHY the flagships were dropped.
+    const code = modelsSrc
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("//"))
+      .join("\n")
+    expect(code).not.toMatch(/mistral-(small|medium|large)-latest/)
+    expect(code).not.toMatch(/mistral-medium-3-5/)
   })
 })
