@@ -121,9 +121,9 @@ async function main() {
     "create afterglow_write_events + RLS",
   );
   await runSql(
-    `INSERT INTO storage.buckets (id, name, public)
-     VALUES ('afterglow-files', 'afterglow-files', false)
-     ON CONFLICT (id) DO UPDATE SET public = false;`,
+    `INSERT INTO storage.buckets (id, name, public, file_size_limit)
+     VALUES ('afterglow-files', 'afterglow-files', false, 5242880)
+     ON CONFLICT (id) DO UPDATE SET public = false, file_size_limit = 5242880;`,
     "create private bucket afterglow-files",
   );
 
@@ -131,7 +131,8 @@ async function main() {
     `SELECT c.relrowsecurity AS rls_on,
             (SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND tablename='afterglow_entries') AS idx_count,
             (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='afterglow_entries') AS policy_count,
-            (SELECT public FROM storage.buckets WHERE id='afterglow-files') AS bucket_public
+            (SELECT public FROM storage.buckets WHERE id='afterglow-files') AS bucket_public,
+            (SELECT file_size_limit FROM storage.buckets WHERE id='afterglow-files') AS bucket_file_size_limit
        FROM pg_class c WHERE c.relname='afterglow_entries';`,
     "verify state",
   );

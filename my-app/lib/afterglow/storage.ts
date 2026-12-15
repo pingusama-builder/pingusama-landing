@@ -1,4 +1,5 @@
 import { createServiceClient } from "@/lib/supabase/server"
+import { attachmentStoragePath } from "@/lib/afterglow/envelope"
 
 // 返景 attachment storage — private bucket `afterglow-files`, content-addressed
 // under by-hash/<sha256>/<safe_name>. File BYTES never pass through a Vercel
@@ -42,17 +43,56 @@ export async function createAfterglowDownloadUrl(
   return data.signedUrl
 }
 
-export async function afterglowObjectExists(path: string): Promise<boolean> {
+export interface AfterglowObjectInfo {
+  path: string
+  /** Actual stored byte size from Supabase object metadata (null if absent). */
+  size: number | null
+  createdAt: string | null
+  updatedAt: string | null
+}
+
+function objectSizeOf(obj: unknown): number | null {
+  const o = obj as {
+    size?: unknown
+    metadata?: { size?: unknown }
+  }
+  const raw = o.metadata?.size ?? o.size
+  if (typeof raw === "number" && Number.isFinite(raw)) return raw
+  if (typeof raw === "string" && raw.trim() !== "" && Number.isFinite(Number(raw))) {
+    return Number(raw)
+  }
+  return null
+}
+
+/** Read the ACTUAL object metadata (size / timestamps) from Supabase Storage
+ *  without downloading bytes. Returns null when the object is absent or the
+ *  storage call fails. */
+export async function getAfterglowObjectInfo(
+  path: string,
+): Promise<AfterglowObjectInfo | null> {
   const slash = path.lastIndexOf("/")
-  if (slash <= 0) return false
+  if (slash <= 0) return null
   const dir = path.slice(0, slash)
   const name = path.slice(slash + 1)
   const client = getClient()
   const { data, error } = await client.storage
     .from(AFTERGLOW_BUCKET)
     .list(dir, { limit: 100, search: name })
-  if (error || !data) return false
-  return data.some((obj) => obj.name === name)
+  if (error || !data) return null
+  const obj = data.find((o) => o.name === name)
+  if (!obj) return null
+  const meta = obj as { created_at?: string; updated_at?: string }
+  return {
+    path,
+    size: objectSizeOf(obj),
+    createdAt: meta.created_at ?? null,
+    updatedAt: meta.updated_at ?? null,
+  }
+}
+
+export async function afterglowObjectExists(path: string): Promise<boolean> {
+  const info = await getAfterglowObjectInfo(path)
+  return info !== null
 }
 
 export async function removeAfterglowObject(path: string): Promise<void> {
@@ -66,17 +106,17 @@ export interface StoredObjectInfo {
   updatedAt: string | null
 }
 
-/** Entry-level existence check for a sha256 (used for dedupe reuse): returns
- *  true when the service client can see at least one object under the hash's
- *  prefix. Falls back to false on any storage error so callers mint a fresh
- *  upload URL (safe direction — never silently skips an upload). */
+/** Existence check for a sha256 + filename (content-addressed path). Falls
+ *  back to false on any storage error so callers mint a fresh upload URL
+ *  (safe direction — never silently skips an upload). */
 export async function afterglowHashExists(sha256: string, name: string): Promise<boolean> {
-  const path = `by-hash/${sha256.toLowerCase()}/${name}`
-  return afterglowObjectExists(path)
+  return afterglowObjectExists(attachmentStoragePath(sha256, name))
 }
 
 /** List all objects in the afterglow-files bucket (nested under by-hash/<sha>)
- *  for the no-cron orphan cleanup piggyback. Best-effort: returns [] on error. */
+ *  for the no-cron orphan cleanup piggyback. Best-effort: returns [] on error.
+ *  NOTE: the top-level offset advances ONCE per page (after every folder on
+ *  that page has been walked) — never inside the folder loop. */
 export async function listAfterglowObjects(): Promise<StoredObjectInfo[]> {
   const client = getClient()
   const out: StoredObjectInfo[] = []
@@ -88,7 +128,6 @@ export async function listAfterglowObjects(): Promise<StoredObjectInfo[]> {
         .list("by-hash", { limit: 100, offset })
       if (error || !data || data.length === 0) break
       for (const folder of data) {
-        offset += data.length
         let subOffset = 0
         for (;;) {
           const sub = await client.storage
@@ -96,17 +135,18 @@ export async function listAfterglowObjects(): Promise<StoredObjectInfo[]> {
             .list(`by-hash/${folder.name}`, { limit: 100, offset: subOffset })
           if (sub.error || !sub.data || sub.data.length === 0) break
           for (const obj of sub.data) {
+            const meta = obj as { created_at?: string; updated_at?: string }
             out.push({
               path: `by-hash/${folder.name}/${obj.name}`,
-              createdAt: (obj as { created_at?: string }).created_at ?? null,
-              updatedAt: (obj as { updated_at?: string }).updated_at ?? null,
+              createdAt: meta.created_at ?? null,
+              updatedAt: meta.updated_at ?? null,
             })
           }
           subOffset += sub.data.length
           if (sub.data.length < 100) break
         }
-        if (data.length < 100) break
       }
+      offset += data.length
       if (data.length < 100) break
     }
   } catch {

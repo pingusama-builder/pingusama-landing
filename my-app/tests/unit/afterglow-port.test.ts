@@ -201,6 +201,7 @@ describe("返景 afterglow — API + DB + admin surface", () => {
     expect(schema).toContain("ALTER TABLE public.afterglow_entries ENABLE ROW LEVEL SECURITY;")
     expect(schema).toContain("afterglow-files")
     expect(schema).toContain("public = false")
+    expect(schema).toContain("file_size_limit = 5242880")
     // no anon/authenticated policy on afterglow_entries
     const section = schema.slice(schema.indexOf("public.afterglow_entries"))
     expect(section).not.toMatch(/CREATE POLICY[^\n]*ON public\.afterglow_entries/)
@@ -210,6 +211,7 @@ describe("返景 afterglow — API + DB + admin surface", () => {
     const script = read("scripts/apply-afterglow-entries.ts")
     expect(script).toContain("CREATE TABLE IF NOT EXISTS public.afterglow_entries")
     expect(script).toContain("ON CONFLICT (id) DO UPDATE SET public = false")
+    expect(script).toContain("file_size_limit = 5242880")
     expect(script).toContain("ENABLE ROW LEVEL SECURITY")
     expect(script).not.toMatch(/CREATE POLICY[\s\S]*afterglow-files[\s\S]*FOR SELECT/i)
   })

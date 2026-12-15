@@ -17,6 +17,7 @@ import {
 } from "@/lib/db/afterglow"
 import {
   computeDedupeKey,
+  normalizeProjectRemote,
   projectSlugify,
 } from "@/lib/afterglow/envelope"
 import { renderAfterglowBodyHtml } from "@/lib/afterglow/render"
@@ -147,7 +148,7 @@ export async function saveAfterglowEntryAction(
       hold_reason: holdReason,
       project_slug: projectSlug,
       project_name: projectName,
-      project_remote: formData.project_remote.trim() || null,
+      project_remote: normalizeProjectRemote(formData.project_remote),
       git_version: formData.git_version.trim() || "unversioned",
       git_commit: gitCommit,
       git_branch: formData.git_branch.trim() || null,

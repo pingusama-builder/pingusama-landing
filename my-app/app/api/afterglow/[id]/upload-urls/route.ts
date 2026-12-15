@@ -13,7 +13,10 @@ import {
   recordWrite,
   verifyIngestToken,
 } from "@/lib/afterglow/http"
-import { createAfterglowUploadUrl } from "@/lib/afterglow/storage"
+import {
+  afterglowObjectExists,
+  createAfterglowUploadUrl,
+} from "@/lib/afterglow/storage"
 import {
   getAfterglowEntryById,
   getAfterglowStorageUsage,
@@ -22,9 +25,14 @@ import {
 // 返景 two-step direct upload — POST /api/afterglow/[id]/upload-urls.
 // Receives ONLY tiny JSON metadata (a few hundred bytes). Validates the
 // suffix allowlist, the 5 MB per-file / 10 MB per-entry / 250 MB trove caps,
-// then either marks a sha256 as reusable (already stored — content addressed,
-// zero re-upload) or mints a short-lived Supabase signed upload URL. The file
-// BYTES are PUT directly from the skill to Supabase — never through Vercel.
+// then either marks a path as reusable (the ACTUAL Storage object at
+// by-hash/<sha256>/<safe_name> already exists — content addressed, zero
+// re-upload) or mints a short-lived Supabase signed upload URL. Reuse is
+// checked against real Storage per PATH (not a DB sha map): the storage key
+// includes the file name, so the same sha256 under a different filename
+// (bar.ts vs foo.ts) is a DIFFERENT object and must be uploaded — otherwise
+// confirm/download would 400/404. File BYTES are PUT directly from the skill
+// to Supabase — never through Vercel.
 export const runtime = "nodejs"
 
 const MAX_URL_REQUEST_BYTES = 64 * 1024
@@ -94,33 +102,39 @@ export async function POST(
       return jsonResponse({ error: files }, isSize ? 413 : 400)
     }
 
-    const usage = await getAfterglowStorageUsage()
-
     // Per-entry attachment budget: existing stored attachments + new files.
     let entryStoredBytes = 0
     const existingEntryKeys = new Set<string>()
     for (const att of entry.attachments ?? []) {
       if (att.kind !== "stored") continue
-      const key = `${att.sha256}:${att.name}`
-      existingEntryKeys.add(key)
+      existingEntryKeys.add(`${att.sha256}:${att.name}`)
       entryStoredBytes += att.size || 0
     }
+
+    const usage = await getAfterglowStorageUsage()
+
+    // Real-Storage existence check per unique storage path (cached per path).
+    const existsByPath: Record<string, boolean> = {}
+    async function pathExists(path: string): Promise<boolean> {
+      if (path in existsByPath) return existsByPath[path]
+      const ok = await afterglowObjectExists(path)
+      existsByPath[path] = ok
+      return ok
+    }
+
     let newEntryBytes = 0
     let newTroveBytes = 0
-    const plannedNew: Record<string, { path: string; size: number; name: string }> = {}
+    const countedNewPaths = new Set<string>()
 
     for (const f of files) {
       const key = `${f.sha256}:${f.name}`
       if (existingEntryKeys.has(key)) continue
       newEntryBytes += f.size
-      const known = usage.byHash[f.sha256] || plannedNew[f.sha256]
-      if (!known) {
+      const path = attachmentStoragePath(f.sha256, f.name)
+      if (countedNewPaths.has(path)) continue
+      countedNewPaths.add(path)
+      if (!(await pathExists(path))) {
         newTroveBytes += f.size
-        plannedNew[f.sha256] = {
-          path: attachmentStoragePath(f.sha256, f.name),
-          size: f.size,
-          name: f.name,
-        }
       }
     }
 
@@ -146,34 +160,33 @@ export async function POST(
       token?: string
     }> = []
 
-    const mintedByHash: Record<string, string> = {}
+    const mintedByPath: Record<string, string> = {}
 
     for (const f of files) {
-      const known = usage.byHash[f.sha256]
-      if (known) {
+      const path = attachmentStoragePath(f.sha256, f.name)
+      if (await pathExists(path)) {
         out.push({
           name: f.name,
           sha256: f.sha256,
           action: "reuse",
-          path: attachmentStoragePath(f.sha256, known.name),
+          path,
         })
         continue
       }
-      if (mintedByHash[f.sha256]) {
+      if (mintedByPath[path]) {
         out.push({
           name: f.name,
           sha256: f.sha256,
           action: "reuse",
-          path: mintedByHash[f.sha256],
+          path,
         })
         continue
       }
-      const path = plannedNew[f.sha256].path
       const target = await createAfterglowUploadUrl(path)
       if (!target) {
         return jsonResponse({ error: "Failed to mint upload URL" }, 502)
       }
-      mintedByHash[f.sha256] = path
+      mintedByPath[path] = path
       out.push({
         name: f.name,
         sha256: f.sha256,

@@ -153,7 +153,15 @@ async function readAfterglowSource(): Promise<{
     return {
       content,
       keys,
-      fingerprint: hash(keys),
+      fingerprint: hash(
+        entries.map((e) => [
+          e.slug,
+          e.hold_type,
+          e.hold_reason,
+          e.summary,
+          e.updated_at,
+        ]),
+      ),
       description: "Site awareness: 返景 — index of published afterglow entries",
     }
   } catch {

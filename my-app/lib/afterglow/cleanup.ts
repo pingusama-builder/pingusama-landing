@@ -7,6 +7,7 @@ import {
   removeAfterglowObject,
 } from "@/lib/afterglow/storage"
 import {
+  deleteAfterglowWriteEventsBefore,
   getAfterglowEntries,
   getAfterglowStorageUsage,
 } from "@/lib/db/afterglow"
@@ -14,12 +15,14 @@ import {
 // 返景 no-cron orphan cleanup (Vercel Hobby has no cron). Two piggybacks:
 //  1. `cleanupOrphanedAfterglowObjects` runs on /admin/afterglow mount —
 //     deletes objects under by-hash/ that no entry references AND that are
-//     older than 14 days (unconfirmed uploads / abandoned entry deletes).
+//     older than 14 days (unconfirmed uploads / abandoned entry deletes),
+//     and prunes rate-limit write events older than 7 days.
 //  2. `removeUnreferencedAfterglowObjects` runs at entry-delete time — for the
-//     deleted entry's stored attachments whose sha256 is not referenced by any
-//     remaining entry, immediately removes the storage object.
+//     deleted entry's stored attachments whose storage path is not referenced
+//     by any remaining entry, immediately removes the storage object.
 
 export const ORPHAN_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000
+export const WRITE_EVENT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 
 export function formatStorageUsage(totalBytes: number): string {
   const mb = totalBytes / (1024 * 1024)
@@ -28,19 +31,37 @@ export function formatStorageUsage(totalBytes: number): string {
   return `${rounded} MB / ${maxMb} MB`
 }
 
+/** Collect every storage path referenced by stored attachments across rows.
+ *  Reference key = attachmentStoragePath(sha256, name), matching the actual
+ *  by-hash/<sha256>/<safe_name> storage key (so same-sha different-name files
+ *  are treated as distinct objects, consistent with upload/dedupe). */
+export function referencedStoragePaths(
+  entries: { attachments?: { kind: string; sha256?: string; name: string }[] }[],
+): Set<string> {
+  const referenced = new Set<string>()
+  for (const entry of entries) {
+    for (const att of entry.attachments ?? []) {
+      if (att.kind !== "stored" || !att.sha256) continue
+      referenced.add(attachmentStoragePath(att.sha256, att.name))
+    }
+  }
+  return referenced
+}
+
 export async function cleanupOrphanedAfterglowObjects(
   now = Date.now(),
 ): Promise<string[]> {
   const removed: string[] = []
+  // Prune old rate-limit rows (7-day retention) — independent of storage.
+  try {
+    const cutoffEvents = new Date(now - WRITE_EVENT_MAX_AGE_MS).toISOString()
+    await deleteAfterglowWriteEventsBefore(cutoffEvents)
+  } catch {
+    // best-effort
+  }
   try {
     const entries = await getAfterglowEntries({ limit: 5000 })
-    const referenced = new Set<string>()
-    for (const entry of entries) {
-      for (const att of entry.attachments ?? []) {
-        if (att.kind !== "stored" || !att.sha256) continue
-        referenced.add(attachmentStoragePath(att.sha256, att.name))
-      }
-    }
+    const referenced = referencedStoragePaths(entries)
     const objects = await listAfterglowObjects()
     const cutoff = now - ORPHAN_MAX_AGE_MS
     for (const obj of objects) {
@@ -57,25 +78,22 @@ export async function cleanupOrphanedAfterglowObjects(
   return removed
 }
 
-/** Remove storage objects referenced only by a just-deleted entry. */
+/** Remove storage objects referenced only by a just-deleted entry. References
+ *  are keyed by the full storage path (attachmentStoragePath), matching
+ *  cleanupOrphanedAfterglowObjects. */
 export async function removeUnreferencedAfterglowObjects(
   candidates: { sha256: string; name: string }[],
 ): Promise<string[]> {
   const removed: string[] = []
   try {
     const remaining = await getAfterglowEntries({ limit: 5000 })
-    const stillReferenced = new Set<string>()
-    for (const entry of remaining) {
-      for (const att of entry.attachments ?? []) {
-        if (att.kind !== "stored" || !att.sha256) continue
-        stillReferenced.add(att.sha256)
-      }
-    }
+    const stillReferenced = referencedStoragePaths(remaining)
     const seen = new Set<string>()
     for (const c of candidates) {
-      if (!c.sha256 || seen.has(c.sha256) || stillReferenced.has(c.sha256)) continue
-      seen.add(c.sha256)
+      if (!c.sha256) continue
       const path = attachmentStoragePath(c.sha256, c.name)
+      if (seen.has(path) || stillReferenced.has(path)) continue
+      seen.add(path)
       await removeAfterglowObject(path)
       removed.push(path)
     }

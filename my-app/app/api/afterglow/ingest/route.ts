@@ -1,6 +1,7 @@
 import {
   MAX_ENVELOPE_BYTES,
   EnvelopeError,
+  attachmentStoragePath,
   parseAfterglowEnvelope,
 } from "@/lib/afterglow/envelope"
 import {
@@ -12,6 +13,7 @@ import {
   verifyIngestToken,
 } from "@/lib/afterglow/http"
 import { renderAfterglowBodyHtml } from "@/lib/afterglow/render"
+import { afterglowObjectExists } from "@/lib/afterglow/storage"
 import {
   createAfterglowEntry,
   findAfterglowEntriesByDedupeKey,
@@ -77,6 +79,26 @@ export async function POST(req: Request) {
 
     const bodyHtml = await renderAfterglowBodyHtml(env.body_markdown)
 
+    // Stored attachments are uploaded in a SECOND step (upload-urls → direct
+    // PUT → confirm-attachments). At ingest time the bytes do not exist yet,
+    // so NEVER persist an unuploaded `stored` attachment: that would leave a
+    // 404 download in the DB and pollute getAfterglowStorageUsage() quota with
+    // phantom bytes. Only persist `stored` attachments whose object ALREADY
+    // exists in Storage (e.g. content-addressed reuse from an earlier upload);
+    // the rest are written later by confirm-attachments after existence (and
+    // real metadata size) verification. Pointer attachments need no upload.
+    const persistableAttachments = []
+    for (const att of env.attachments) {
+      if (att.kind !== "stored") {
+        persistableAttachments.push(att)
+        continue
+      }
+      const path = attachmentStoragePath(att.sha256, att.name)
+      if (await afterglowObjectExists(path)) {
+        persistableAttachments.push(att)
+      }
+    }
+
     const fields = {
       title: env.title,
       kind: env.kind,
@@ -96,7 +118,7 @@ export async function POST(req: Request) {
       tags: env.tags,
       body_markdown: env.body_markdown,
       body_html: bodyHtml,
-      attachments: env.attachments,
+      attachments: persistableAttachments,
       status: "pending" as const,
       dedupe_key: env.dedupe_key,
     }

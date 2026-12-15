@@ -470,7 +470,7 @@ CREATE INDEX IF NOT EXISTS idx_afterglow_write_events_created
 ALTER TABLE public.afterglow_write_events ENABLE ROW LEVEL SECURITY;
 
 -- Private attachment bucket (zero broad SELECT policies on storage.objects).
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('afterglow-files', 'afterglow-files', false)
-ON CONFLICT (id) DO UPDATE SET public = false;
+INSERT INTO storage.buckets (id, name, public, file_size_limit)
+VALUES ('afterglow-files', 'afterglow-files', false, 5242880)
+ON CONFLICT (id) DO UPDATE SET public = false, file_size_limit = 5242880;
 

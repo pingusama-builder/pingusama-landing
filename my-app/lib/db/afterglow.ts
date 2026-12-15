@@ -241,3 +241,14 @@ export async function recordAfterglowWrite(kind: string): Promise<void> {
   const { error } = await client.from("afterglow_write_events").insert({ kind })
   handleError(error)
 }
+
+/** Delete rate-limit log rows older than the given ISO timestamp (7-day
+ *  retention, piggybacked on /admin/afterglow mount — no cron on Hobby). */
+export async function deleteAfterglowWriteEventsBefore(beforeIso: string): Promise<void> {
+  const client = getClient()
+  const { error } = await client
+    .from("afterglow_write_events")
+    .delete()
+    .lt("created_at", beforeIso)
+  handleError(error)
+}
