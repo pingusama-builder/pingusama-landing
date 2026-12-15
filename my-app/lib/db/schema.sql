@@ -396,3 +396,81 @@ CREATE POLICY "Public read published tinker entries"
 
 -- No INSERT/UPDATE/DELETE policies for anon/authenticated: writes are
 -- service-role only (same closure as posts).
+
+-- =====================================================
+-- 12. 返景 (afterglow) — 燈工房的孿生房. External project crystals
+-- ingested by the pingu-afterglow skill (status='pending' review sandbox),
+-- published by admin, read publicly via /api/afterglow-entries.
+--
+-- SECURITY (supabase-schema-security-lint):
+--   - RLS ENABLED with ZERO anon/authenticated policies: every read/write
+--     goes through createServiceClient(). Direct PostgREST scraping of
+--     body_markdown / dedupe_key by anon key holders is impossible.
+--   - Attachment bytes live in a PRIVATE bucket `afterglow-files`
+--     (public=false) with zero broad SELECT policies on storage.objects;
+--     downloads are 302 redirects to short-lived signed URLs.
+--   - External ingest is always forced to status='pending' (server-side).
+-- =====================================================
+CREATE TABLE IF NOT EXISTS public.afterglow_entries (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug text UNIQUE NOT NULL,
+  title text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('code', 'proposal', 'file', 'note')),
+  summary text NOT NULL,
+  hold_type text NOT NULL CHECK (hold_type IN ('blocked', 'steeping', 'settled')),
+  hold_reason text,
+  CONSTRAINT afterglow_hold_reason_required
+    CHECK (hold_type = 'settled' OR (hold_reason IS NOT NULL AND char_length(btrim(hold_reason)) > 0)),
+  project_slug text NOT NULL,
+  project_name text NOT NULL,
+  project_remote text,
+  git_version text NOT NULL,
+  git_commit text,
+  git_branch text,
+  git_dirty boolean NOT NULL DEFAULT false,
+  crystallised_at timestamptz NOT NULL,
+  harness text,
+  prompt_ref text,
+  tags text[] NOT NULL DEFAULT '{}',
+  body_markdown text NOT NULL DEFAULT '',
+  body_html text NOT NULL DEFAULT '',
+  attachments jsonb NOT NULL DEFAULT '[]'::jsonb,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'published', 'archived')),
+  sort_order integer NOT NULL DEFAULT 0,
+  dedupe_key text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_afterglow_published_order
+  ON public.afterglow_entries (status, sort_order ASC, crystallised_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_afterglow_hold_type
+  ON public.afterglow_entries (hold_type) WHERE status = 'published';
+
+CREATE INDEX IF NOT EXISTS idx_afterglow_dedupe
+  ON public.afterglow_entries (dedupe_key);
+
+ALTER TABLE public.afterglow_entries ENABLE ROW LEVEL SECURITY;
+-- Zero anon/authenticated policies on purpose (per supabase-schema-security-lint):
+-- all reads go through createServiceClient() in /api/afterglow-entries which
+-- filters status='published' AND strips body_markdown / dedupe_key via toPublicShape().
+
+-- Lightweight rate-limit log for the external ingest routes (30 writes/hour,
+-- no Redis/KV dependency). Service-role only; RLS enabled, zero policies.
+CREATE TABLE IF NOT EXISTS public.afterglow_write_events (
+  id bigserial PRIMARY KEY,
+  kind text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_afterglow_write_events_created
+  ON public.afterglow_write_events (created_at DESC);
+
+ALTER TABLE public.afterglow_write_events ENABLE ROW LEVEL SECURITY;
+
+-- Private attachment bucket (zero broad SELECT policies on storage.objects).
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('afterglow-files', 'afterglow-files', false)
+ON CONFLICT (id) DO UPDATE SET public = false;
+

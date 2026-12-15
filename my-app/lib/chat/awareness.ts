@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { getPosts, type Post } from "@/lib/db/posts"
+import { getPublishedAfterglowEntries } from "@/lib/db/afterglow"
 import { loadShelf, loadVault } from "@/lib/db/bench"
 import { resolveShelf } from "@/lib/books"
 import { TOOLS } from "@/lib/tools"
@@ -21,8 +22,8 @@ import {
 //    diffs live source vs the stored fingerprint, rewrites the memory, notes
 //    what changed. This is the change-tracking a browser-bound Gemini lacks.
 
-export type SiteCategory = "blog" | "shelf" | "vault" | "tools" | "code"
-const ALL_CATEGORIES: SiteCategory[] = ["blog", "shelf", "vault", "tools", "code"]
+export type SiteCategory = "blog" | "shelf" | "vault" | "tools" | "code" | "afterglow"
+const ALL_CATEGORIES: SiteCategory[] = ["blog", "shelf", "vault", "tools", "code", "afterglow"]
 
 function hash(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 32)
@@ -122,6 +123,51 @@ function readToolsSource(): {
   }
 }
 
+// ── 返景 (afterglow) — PUBLISHED entries only (G2 security boundary) ──────
+// External ingest lands in status='pending' (an unreviewed sandbox). The
+// chatbot must NEVER see pending inbox text: this reader calls ONLY
+// getPublishedAfterglowEntries(), which filters status='published' in SQL.
+const AFTERGLOW_HOLD_LABELS: Record<string, string> = {
+  blocked: "受阻",
+  steeping: "沉澱",
+  settled: "已成",
+}
+
+async function readAfterglowSource(): Promise<{
+  content: string
+  keys: string[]
+  fingerprint: string
+  description: string
+}> {
+  try {
+    const entries = await getPublishedAfterglowEntries()
+    const keys = entries.map((e) => e.slug)
+    const lines = entries.map((e) => {
+      const hold = AFTERGLOW_HOLD_LABELS[e.hold_type] ?? e.hold_type
+      const reason = e.hold_reason ? ` — 存境之由（${hold}）：${e.hold_reason}` : ""
+      const tags = e.tags && e.tags.length ? ` [${e.tags.join(", ")}]` : ""
+      const date = e.crystallised_at ? ` · ${e.crystallised_at.slice(0, 10)}` : ""
+      return `- 返景「${e.title}」(${e.kind} · ${hold}) — ${e.project_name} @ ${e.git_version}${date}: ${e.summary}${reason}${tags}`
+    })
+    const content = `# 返景 (afterglow) — published entries (${entries.length})\n${lines.join("\n") || "_No published entries yet._"}`
+    return {
+      content,
+      keys,
+      fingerprint: hash(keys),
+      description: "Site awareness: 返景 — index of published afterglow entries",
+    }
+  } catch {
+    // Graceful before the afterglow_entries table is migrated — never break
+    // the chatbot when the room is unavailable.
+    return {
+      content: "# 返景 (afterglow) — unavailable",
+      keys: [],
+      fingerprint: hash("unavailable"),
+      description: "Site awareness: 返景 — unavailable",
+    }
+  }
+}
+
 // ── Code map (prebuilt by scripts/build-code-map.ts) ──────────────────────
 export interface CodeMap {
   generatedAt: string
@@ -182,10 +228,11 @@ function readCodeSource(): {
 
 // ── buildSiteContext: the prompt's live site digest ──────────────────────
 export async function buildSiteContext(): Promise<string> {
-  const [blog, shelf, vault, code] = await Promise.all([
+  const [blog, shelf, vault, afterglow, code] = await Promise.all([
     readBlogSource(),
     readShelfSource(),
     readVaultSource(),
+    readAfterglowSource(),
     Promise.resolve(readCodeSource()),
   ])
   const tools = readToolsSource()
@@ -200,6 +247,8 @@ export async function buildSiteContext(): Promise<string> {
     shelf.content,
     "",
     vault.content,
+    "",
+    afterglow.content,
     "",
     code.content,
   ].join("\n")
@@ -230,7 +279,9 @@ export async function refreshAwareness(opts: {
             ? await readVaultSource()
             : category === "tools"
               ? readToolsSource()
-              : readCodeSource()
+              : category === "afterglow"
+                ? await readAfterglowSource()
+                : readCodeSource()
     const res = await upsertSiteAwareness({ category, ...src })
     out.push({
       category,

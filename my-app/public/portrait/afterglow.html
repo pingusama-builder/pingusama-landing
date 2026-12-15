@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>返景</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700;900&family=VT323&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --woods-black: #08100d;
+      --woods-deep: #101c17;
+      --woods-mid: #162620;
+      --afterglow: #e5be7d;
+      --afterglow-bright: #f4d9a6;
+      --lamp-amber: #e7a44d;
+      --blocked: #d98a5f;
+      --blocked-bg: rgba(217, 138, 95, 0.08);
+      --blocked-edge: rgba(217, 138, 95, 0.42);
+      --moss: #6d8f72;
+      --moss-lit: #9ab89a;
+      --steep-bg: rgba(109, 143, 114, 0.10);
+      --steep-edge: rgba(154, 184, 154, 0.38);
+      --paper: #ece4d0;
+      --paper-dim: #a9a28f;
+      --paper-faint: #777567;
+      --seal: #a83c30;
+      --seal-text: #f5ead6;
+      --slip-bg: rgba(16, 28, 23, 0.72);
+      --slip-bg-hover: rgba(22, 38, 32, 0.86);
+      --slip-border: rgba(109, 143, 114, 0.26);
+      --rule: rgba(154, 184, 154, 0.15);
+      --sun-edge: rgba(229, 190, 125, 0.26);
+      --code-bg: rgba(6, 13, 10, 0.82);
+      --shadow-woods: 0 12px 34px rgba(0, 0, 0, 0.55);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      color: var(--paper);
+      font-family: "Noto Serif TC", "PingFang TC", "Microsoft JhengHei", serif;
+      line-height: 1.8;
+      -webkit-font-smoothing: antialiased;
+      background:
+        radial-gradient(ellipse 75% 44% at 20% 6%, rgba(229, 190, 125, 0.13) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 38% at 50% 22%, rgba(109, 143, 114, 0.09) 0%, transparent 65%),
+        linear-gradient(180deg, var(--woods-mid) 0%, var(--woods-deep) 44%, var(--woods-black) 100%);
+      background-attachment: fixed;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.52;
+      mix-blend-mode: overlay;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.78  0 0 0 0 0.82  0 0 0 0 0.72  0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    .sunbeam {
+      position: fixed;
+      top: -12vh;
+      left: -6vw;
+      width: 66vw;
+      max-width: 760px;
+      height: 68vh;
+      pointer-events: none;
+      z-index: 0;
+      background: linear-gradient(
+        132deg,
+        rgba(244, 217, 166, 0.14) 0%,
+        rgba(229, 190, 125, 0.06) 38%,
+        rgba(109, 143, 114, 0.025) 68%,
+        transparent 86%
+      );
+      clip-path: polygon(0 0, 38% 0, 94% 100%, 26% 100%);
+      filter: blur(18px);
+      animation: beam-breathe 5.5s ease-in-out infinite alternate;
+    }
+
+    @keyframes beam-breathe {
+      from { opacity: 0.44; transform: translate3d(0, 0, 0) scale(0.98); }
+      to   { opacity: 0.82; transform: translate3d(6px, 4px, 0) scale(1.03); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .sunbeam { animation: none; opacity: 0.65; }
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 740px;
+      margin: 0 auto;
+      padding: 24px 20px 96px;
+    }
+
+    a { color: inherit; }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .back, .to-lamp {
+      font-family: "VT323", monospace;
+      font-size: 1.06rem;
+      letter-spacing: 0.04em;
+      text-decoration: none;
+      transition: color 0.2s ease;
+    }
+
+    .back { color: var(--paper-dim); }
+    .back:hover { color: var(--afterglow-bright); }
+
+    .to-lamp {
+      color: var(--lamp-amber);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .to-lamp:hover { color: var(--afterglow-bright); }
+    .to-lamp svg { width: 12px; height: 16px; flex: none; }
+
+
+    /* 案首：重意不重文，唯留標誌、題名、八字副題 */
+    .head {
+      text-align: center;
+      padding: 44px 0 28px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .emblem {
+      width: 68px;
+      height: 54px;
+      display: block;
+      margin: 0 auto 8px;
+      filter: drop-shadow(0 0 10px rgba(229, 190, 125, 0.22));
+    }
+
+    .head h1 {
+      margin: 0 0 4px;
+      font-size: 2.05rem;
+      font-weight: 700;
+      letter-spacing: 0.28em;
+      text-indent: 0.28em;
+      color: var(--afterglow-bright);
+      text-shadow: 0 0 20px rgba(229, 190, 125, 0.24);
+      line-height: 1.25;
+    }
+
+    .head .sub {
+      margin: 0;
+      font-family: "VT323", monospace;
+      font-size: 1.12rem;
+      letter-spacing: 0.16em;
+      text-indent: 0.16em;
+      color: var(--moss-lit);
+    }
+
+    /* Filter & view bar */
+    .controls {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 22px;
+      padding-bottom: 14px;
+      border-bottom: 1px dashed var(--rule);
+    }
+
+    .ctl {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctl .lbl {
+      font-size: 0.75rem;
+      letter-spacing: 0.18em;
+      color: var(--paper-faint);
+      min-width: 3.3em;
+    }
+
+    .chip {
+      font-family: "VT323", monospace;
+      font-size: 1.02rem;
+      letter-spacing: 0.04em;
+      color: var(--paper-dim);
+      background: transparent;
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+      padding: 1px 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: border-color 0.2s, color 0.2s, background 0.2s;
+    }
+    .chip:hover { color: var(--afterglow-bright); border-color: var(--sun-edge); }
+    .chip[aria-pressed="true"] {
+      color: var(--afterglow-bright);
+      border-color: var(--afterglow);
+      background: rgba(229, 190, 125, 0.12);
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot.blocked { background: var(--blocked); }
+    .dot.steeping { background: var(--moss-lit); }
+    .dot.settled { background: var(--paper-faint); }
+
+    .bar-foot {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 2px;
+      font-family: "VT323", monospace;
+      font-size: 1.03rem;
+      color: var(--paper-dim);
+    }
+
+    .bar-left, .bar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bar-right label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      margin-left: 6px;
+    }
+    .bar-right input { accent-color: var(--afterglow); cursor: pointer; }
+
+    /* Group heading for 分處 */
+    .place-head {
+      margin: 26px 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: "VT323", monospace;
+      font-size: 1.2rem;
+      letter-spacing: 0.08em;
+      color: var(--moss-lit);
+    }
+    .place-head::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, var(--slip-border), transparent);
+    }
+    .place-count { color: var(--paper-faint); font-size: 1rem; }
+
+    /* Entry card */
+    .entry {
+      position: relative;
+      background: var(--slip-bg);
+      border: 1px solid var(--slip-border);
+      border-top-color: var(--sun-edge);
+      border-left-color: var(--sun-edge);
+      border-radius: 4px;
+      padding: 20px 22px 15px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-woods), inset 1px 1px 0 rgba(244, 217, 166, 0.05);
+      transition: background 0.25s ease;
+    }
+    .entry:hover { background: var(--slip-bg-hover); }
+
+
+    .entry-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .topic {
+      margin: 0;
+      font-size: 1.14rem;
+      font-weight: 700;
+      color: var(--afterglow-bright);
+      line-height: 1.45;
+      padding-left: 12px;
+      border-left: 2px solid var(--moss);
+      flex: 1;
+      min-width: 0;
+    }
+
+    .head-badges {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: none;
+    }
+
+    .hold-tag {
+      font-family: "Noto Serif TC", serif;
+      font-size: 0.73rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      padding: 1px 7px;
+      border-radius: 2px;
+      line-height: 1.5;
+    }
+    .hold-tag.blocked {
+      color: #f0b592;
+      background: var(--blocked-bg);
+      border: 1px solid var(--blocked-edge);
+    }
+    .hold-tag.steeping {
+      color: #bdd6bc;
+      background: var(--steep-bg);
+      border: 1px solid var(--steep-edge);
+    }
+    .hold-tag.settled {
+      color: var(--paper-faint);
+      border: 1px solid var(--rule);
+    }
+
+
+    .seal {
+      flex: none;
+      width: 27px;
+      height: 27px;
+      display: grid;
+      place-items: center;
+      background: var(--seal);
+      color: var(--seal-text);
+      font-weight: 900;
+      font-size: 0.9rem;
+      line-height: 1;
+      border-radius: 3px 2px 4px 2px;
+      transform: rotate(-3deg);
+      box-shadow: inset 0 0 0 2px var(--seal), inset 0 0 0 3px rgba(245, 234, 214, 0.42);
+      user-select: none;
+    }
+
+    /* Crystallized summary */
+    .summary {
+      margin: 0 0 10px;
+      padding-left: 14px;
+      font-size: 0.95rem;
+      color: var(--paper);
+      line-height: 1.82;
+    }
+
+    /* 存境原因：受阻 or 沉澱 */
+    .hold-note {
+      margin: 0 0 12px 14px;
+      padding: 6px 11px;
+      font-size: 0.83rem;
+      line-height: 1.65;
+      border-radius: 0 3px 3px 0;
+    }
+    .hold-note.blocked {
+      background: var(--blocked-bg);
+      border-left: 2px solid var(--blocked);
+      color: #e6cbb9;
+    }
+    .hold-note.steeping {
+      background: var(--steep-bg);
+      border-left: 2px solid var(--moss-lit);
+      color: #ceddce;
+    }
+    .hold-note.settled {
+      background: rgba(255, 255, 255, 0.025);
+      border-left: 2px solid var(--paper-faint);
+      color: var(--paper-dim);
+    }
+    .hold-note .hold-k {
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      margin-right: 6px;
+    }
+    .hold-note.blocked .hold-k { color: #f0b592; }
+    .hold-note.steeping .hold-k { color: var(--moss-lit); }
+
+    /* Scannable VT323 metadata row */
+    .meta {
+      font-family: "VT323", monospace;
+      font-size: 1.02rem;
+      letter-spacing: 0.03em;
+      color: var(--paper-dim);
+      margin: 0 0 11px;
+      padding-left: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 13px;
+    }
+
+    .proj-link {
+      background: none;
+      border: 0;
+      padding: 0;
+      font: inherit;
+      color: var(--moss-lit);
+      cursor: pointer;
+      border-bottom: 1px dashed rgba(154, 184, 154, 0.35);
+    }
+    .proj-link:hover { color: var(--afterglow-bright); border-bottom-color: var(--afterglow); }
+
+    .ver-pill {
+      color: var(--afterglow-bright);
+      background: rgba(229, 190, 125, 0.1);
+      border: 1px solid rgba(229, 190, 125, 0.22);
+      padding: 0 7px;
+      border-radius: 3px;
+    }
+
+    .dirty-mark {
+      color: var(--lamp-amber);
+      font-family: "Noto Serif TC", serif;
+      font-size: 0.73rem;
+      letter-spacing: 0.06em;
+    }
+
+    .tag { color: var(--paper-faint); }
+    .tag::before { content: "#"; }
+
+    /* Expandable crystal drawer */
+    details.crystal-details {
+      margin: 6px 0 0;
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+      background: rgba(7, 14, 11, 0.56);
+      overflow: hidden;
+    }
+
+    details.crystal-details > summary {
+      cursor: pointer;
+      padding: 8px 14px;
+      font-family: "VT323", monospace;
+      font-size: 1.05rem;
+      letter-spacing: 0.04em;
+      color: var(--afterglow);
+      list-style: none;
+      user-select: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    details.crystal-details > summary::-webkit-details-marker { display: none; }
+    details.crystal-details > summary .sum-left::before { content: "▸ "; color: var(--moss-lit); }
+    details.crystal-details[open] > summary .sum-left::before { content: "▾ "; }
+    details.crystal-details[open] > summary {
+      border-bottom: 1px solid var(--rule);
+      background: rgba(229, 190, 125, 0.04);
+    }
+    details.crystal-details > summary .kind-hint {
+      font-size: 0.94rem;
+      color: var(--paper-faint);
+    }
+
+    .crystal-body {
+      padding: 15px 17px;
+      font-size: 0.89rem;
+      color: var(--paper);
+      line-height: 1.8;
+    }
+    .crystal-body > *:first-child { margin-top: 0; }
+    .crystal-body h4 {
+      color: var(--afterglow-bright);
+      font-size: 0.94rem;
+      margin: 12px 0 6px;
+      font-weight: 700;
+    }
+    .crystal-body p { margin: 0 0 11px; }
+    .crystal-body ul { margin: 6px 0 12px; padding-left: 20px; }
+    .crystal-body li { margin: 3px 0; }
+    .crystal-body blockquote {
+      margin: 10px 0 12px;
+      padding: 4px 13px;
+      border-left: 2px solid var(--afterglow);
+      color: var(--paper-dim);
+      background: rgba(229, 190, 125, 0.04);
+    }
+    .crystal-body table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 13px;
+      font-size: 0.81rem;
+    }
+    .crystal-body th, .crystal-body td {
+      border: 1px solid var(--rule);
+      padding: 5px 9px;
+      text-align: left;
+    }
+    .crystal-body th { color: var(--afterglow-bright); background: rgba(229, 190, 125, 0.05); }
+    .crystal-body code {
+      font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+      font-size: 0.78rem;
+      color: var(--afterglow-bright);
+      background: rgba(229, 190, 125, 0.08);
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+
+    .code-box {
+      background: var(--code-bg);
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+      margin: 10px 0 13px;
+      overflow: hidden;
+    }
+    .code-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 12px;
+      border-bottom: 1px solid var(--rule);
+      background: rgba(255, 255, 255, 0.02);
+      font-family: "VT323", monospace;
+      font-size: 1rem;
+      color: var(--paper-dim);
+    }
+    .code-bar .lang { color: var(--moss-lit); margin-left: 8px; font-size: 0.92rem; }
+    .code-box pre {
+      margin: 0;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font: 12.5px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace;
+      color: #e4decb;
+    }
+
+    .artifacts {
+      display: grid;
+      gap: 8px;
+      margin: 10px 0 13px;
+    }
+    .artifact-card {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border: 1px solid var(--slip-border);
+      border-radius: 4px;
+      background: rgba(16, 28, 23, 0.65);
+    }
+    .artifact-meta { min-width: 0; flex: 1; }
+    .artifact-name {
+      font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+      font-size: 0.83rem;
+      color: var(--afterglow-bright);
+      font-weight: 600;
+    }
+    .artifact-sub {
+      font-family: "VT323", monospace;
+      font-size: 0.95rem;
+      color: var(--paper-dim);
+      margin-top: 2px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+    }
+
+    .btn {
+      font-family: "VT323", monospace;
+      font-size: 0.97rem;
+      letter-spacing: 0.04em;
+      color: var(--afterglow);
+      background: transparent;
+      border: 1px solid var(--sun-edge);
+      border-radius: 3px;
+      padding: 1px 10px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+    .btn:hover { background: rgba(229, 190, 125, 0.14); color: var(--afterglow-bright); }
+    .btn.moss { color: var(--moss-lit); border-color: var(--slip-border); }
+    .btn.moss:hover { background: rgba(109, 143, 114, 0.16); }
+    .btn.lamp { color: var(--lamp-amber); border-color: rgba(231, 164, 77, 0.42); }
+    .btn.lamp:hover { background: rgba(231, 164, 77, 0.14); }
+    .btn.dim { color: var(--paper-dim); border-color: var(--rule); }
+    .btn.dim:hover { color: var(--paper); background: rgba(255, 255, 255, 0.05); }
+
+    .trail {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 13px;
+      margin-top: 13px;
+      padding-top: 11px;
+      border-top: 1px dashed var(--rule);
+      font-family: "VT323", monospace;
+      font-size: 0.99rem;
+      color: var(--paper-dim);
+    }
+
+
+
+    .empty {
+      text-align: center;
+      font-family: "VT323", monospace;
+      font-size: 1.1rem;
+      color: var(--paper-dim);
+      padding: 44px 0;
+      letter-spacing: 0.08em;
+    }
+
+    .load-err {
+      text-align: center;
+      font-family: "VT323", monospace;
+      font-size: 1.05rem;
+      color: var(--blocked);
+      padding: 44px 0;
+      letter-spacing: 0.06em;
+    }
+
+    .legend {
+      font-family: "Noto Serif TC", serif;
+      font-size: 0.84rem;
+      letter-spacing: 0.18em;
+      color: var(--paper-faint);
+      text-align: center;
+      margin-top: 44px;
+      padding-top: 20px;
+      border-top: 1px dashed var(--rule);
+    }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 30;
+      max-width: 340px;
+      padding: 9px 13px;
+      background: #13211b;
+      border: 1px solid var(--afterglow);
+      border-radius: 4px;
+      box-shadow: var(--shadow-woods);
+      font-size: 0.82rem;
+      color: var(--afterglow-bright);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 640px) {
+      .wrap { padding: 18px 16px 80px; }
+      .head { padding: 32px 0 22px; }
+      .head h1 { font-size: 1.75rem; }
+      .entry { padding: 17px 15px 13px; }
+      .summary, .meta { padding-left: 10px; }
+      .hold-note { margin-left: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sunbeam" aria-hidden="true"></div>
+
+  <main class="wrap">
+    <nav class="topbar">
+      <a class="back" href="/">← 返回</a>
+      <div class="top-right">
+        <a class="to-lamp" href="/portrait/tinker">
+          <svg viewBox="0 0 14 18" aria-hidden="true">
+            <path d="M7 1 C9.5 4.2 10.5 6.4 7 10.5 C3.5 6.4 4.5 4.2 7 1Z" fill="currentColor" opacity="0.9"/>
+            <rect x="3.5" y="11.5" width="7" height="4.5" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2"/>
+          </svg>
+          燈工房 ›
+        </a>
+      </div>
+    </nav>
+
+    <header class="head">
+      <svg class="emblem" viewBox="0 0 84 64" aria-hidden="true">
+        <line x1="18" y1="6" x2="18" y2="54" stroke="#2c4438" stroke-width="2.2"/>
+        <line x1="34" y1="2" x2="34" y2="54" stroke="#365445" stroke-width="2.6"/>
+        <line x1="56" y1="8" x2="56" y2="54" stroke="#2c4438" stroke-width="2"/>
+        <polygon points="4,4 22,4 72,54 44,54" fill="url(#beamGrad)"/>
+        <line x1="10" y1="4" x2="62" y2="54" stroke="#f4d9a6" stroke-width="1.1" stroke-dasharray="3 3" opacity="0.72"/>
+        <path d="M36 56 Q56 46 76 56 Z" fill="#4e6e54" opacity="0.85"/>
+        <path d="M44 56 Q56 50 68 56 Z" fill="#9ab89a" opacity="0.9"/>
+        <defs>
+          <linearGradient id="beamGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#f4d9a6" stop-opacity="0.45"/>
+            <stop offset="100%" stop-color="#e5be7d" stop-opacity="0.06"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <h1>返景</h1>
+      <p class="sub">別處結晶 · 存境待返</p>
+    </header>
+
+    <section class="controls">
+      <div class="ctl" id="holdCtl"><span class="lbl">境況</span></div>
+      <div class="ctl" id="placeCtl"><span class="lbl">諸處</span></div>
+      <div class="ctl" id="kindCtl"><span class="lbl">品類</span></div>
+      <div class="bar-foot">
+        <div class="bar-left">
+          <button class="chip" id="vChrono" aria-pressed="true">編年</button>
+          <button class="chip" id="vPlace" aria-pressed="false">分處</button>
+        </div>
+        <div class="bar-right">
+          <span id="count"></span>
+          <label><input type="checkbox" id="openAll" /> 盡展</label>
+        </div>
+      </div>
+    </section>
+
+    <div id="list"><div class="empty">載入緊…</div></div>
+    <noscript><p class="load-err">帖需要 JS 載入（同源 fetch <code>/api/afterglow-entries</code>）。</p></noscript>
+
+    <p class="legend">返景入深林，復照青苔上。</p>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      var ENTRIES_URL = "/api/afterglow-entries";
+      var ENTRIES = [];
+      var loaded = false;
+
+      var HOLD = {
+        blocked:  { label: "受阻", desc: "有外部條件或未知數阻塞推進" },
+        steeping: { label: "沉澱", desc: "刻意靜置，待想法沉澱後再定奪" },
+        settled:  { label: "已成", desc: "一境已完或已返境解開" }
+      };
+
+      var KIND = {
+        code:     { seal: "器", label: "器", hint: "可用之器 (code)" },
+        proposal: { seal: "策", label: "策", hint: "定案之策 (proposal)" },
+        file:     { seal: "卷", label: "卷", hint: "成卷之作 (file)" },
+        note:     { seal: "札", label: "札", hint: "隨手之札 (note)" }
+      };
+
+      var S = {
+        view: "chrono",
+        hold: null,
+        place: null,
+        kind: null,
+        all: false,
+        open: new Set()
+      };
+
+      var $ = function (sel) { return document.querySelector(sel); };
+
+      function esc(str) {
+        return String(str == null ? "" : str).replace(/[&<>"']/g, function (m) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m];
+        });
+      }
+
+      function safeHttps(u) {
+        if (!u || typeof u !== "string") return null;
+        try {
+          var parsed = new URL(u);
+          return parsed.protocol === "https:" ? parsed.href : null;
+        } catch (e) { return null; }
+      }
+
+      function safeRemote(r) {
+        return (typeof r === "string" && /^[A-Za-z0-9.-]+(\/[A-Za-z0-9._-]+)+$/.test(r)) ? r : null;
+      }
+
+      function safeCommit(c) {
+        return (typeof c === "string" && /^[0-9a-fA-F]{7,64}$/.test(c)) ? c : null;
+      }
+
+      function commitHref(e) {
+        var remote = safeRemote(e.remote);
+        var commit = safeCommit(e.commit);
+        if (!remote || !commit) return null;
+        return "https://" + remote + "/commit/" + commit;
+      }
+
+      function fmtSize(n) {
+        var size = Number(n) || 0;
+        if (size >= 1024 * 1024) return (size / (1024 * 1024)).toFixed(1) + " MB";
+        if (size >= 1024) return (size / 1024).toFixed(1) + " KB";
+        return size + " B";
+      }
+
+      function visiblePool() {
+        return ENTRIES;
+      }
+
+      function filteredEntries() {
+        return visiblePool()
+          .filter(function (e) { return !S.hold || e.holdType === S.hold; })
+          .filter(function (e) { return !S.place || e.project === S.place; })
+          .filter(function (e) { return !S.kind || e.kind === S.kind; })
+          .sort(function (a, b) { return String(b.date || "").localeCompare(String(a.date || "")); });
+      }
+
+      function renderControls() {
+        var pool = visiblePool();
+        var places = [];
+        pool.forEach(function (e) { if (places.indexOf(e.project) === -1) places.push(e.project); });
+        var kinds = Object.keys(KIND).filter(function (k) {
+          return pool.some(function (e) { return e.kind === k; });
+        });
+
+        $("#holdCtl").innerHTML =
+          '<span class="lbl">境況</span>' +
+          '<button class="chip" data-hold="" aria-pressed="' + (!S.hold) + '">全部</button>' +
+          Object.keys(HOLD).map(function (h) {
+            var n = pool.filter(function (e) { return e.holdType === h; }).length;
+            return '<button class="chip" data-hold="' + h + '" aria-pressed="' + (S.hold === h) + '" title="' + HOLD[h].desc + '">' +
+              '<span class="dot ' + h + '"></span>' + HOLD[h].label + " " + n + "</button>";
+          }).join("");
+
+        $("#placeCtl").innerHTML =
+          '<span class="lbl">諸處</span>' +
+          '<button class="chip" data-place="" aria-pressed="' + (!S.place) + '">全部</button>' +
+          places.map(function (p) {
+            return '<button class="chip" data-place="' + esc(p) + '" aria-pressed="' + (S.place === p) + '">' + esc(p) + "</button>";
+          }).join("");
+
+        $("#kindCtl").innerHTML =
+          '<span class="lbl">品類</span>' +
+          '<button class="chip" data-kind="" aria-pressed="' + (!S.kind) + '">全部</button>' +
+          kinds.map(function (k) {
+            return '<button class="chip" data-kind="' + k + '" aria-pressed="' + (S.kind === k) + '" title="' + KIND[k].hint + '">' + KIND[k].label + "</button>";
+          }).join("");
+      }
+
+      function drawerLabel(e) {
+        var parts = ["展開結晶"];
+        if (e.kind === "code") parts.push("程式");
+        else if (e.kind === "proposal") parts.push("方案");
+        else if (e.kind === "file") parts.push("卷宗");
+        else parts.push("札記");
+        if (e.attachments && e.attachments.length) {
+          parts.push(e.attachments.length + " 份卷宗");
+        }
+        return parts.join(" · ");
+      }
+
+      function renderAttachments(e) {
+        if (!e.attachments || !e.attachments.length) return "";
+        var cards = e.attachments.map(function (a) {
+          var meta = [];
+          if (a.repoPath) meta.push("<span>" + esc(a.repoPath) + "</span>");
+          meta.push("<span>" + esc(fmtSize(a.size)) + "</span>");
+          if (a.sha256) meta.push("<span>sha256:" + esc(String(a.sha256).slice(0, 8)) + "</span>");
+          var action = "";
+          if (a.kind === "stored") {
+            action = '<a class="btn moss" href="/api/afterglow/attachments/' +
+              encodeURIComponent(e.id) + "/" + encodeURIComponent(a.name) +
+              '" target="_blank" rel="noopener">⬇ 下載卷宗</a>';
+          } else {
+            var ext = safeHttps(a.externalUrl);
+            var href = ext || (a.repoPath ? commitHref(e) : null);
+            if (href) {
+              action = '<a class="btn dim" href="' + esc(href) + '" target="_blank" rel="noopener">↗ 原處指針</a>';
+            } else {
+              action = '<span class="btn dim">原處指針</span>';
+            }
+          }
+          return '<div class="artifact-card">' +
+            '<div class="artifact-meta">' +
+              '<div class="artifact-name">' + esc(a.name) + "</div>" +
+              '<div class="artifact-sub">' + meta.join("") + "</div>" +
+            "</div>" +
+            action +
+          "</div>";
+        }).join("");
+        return '<div class="artifacts">' + cards + "</div>";
+      }
+
+      function renderEntry(e) {
+        var k = KIND[e.kind] || KIND.note;
+        var h = HOLD[e.holdType] || HOLD.settled;
+        var isOpen = S.all || S.open.has(e.id);
+        var isoDay = String(e.date || "").slice(0, 10);
+
+        var holdNoteHtml = e.holdReason
+          ? '<div class="hold-note ' + esc(e.holdType) + '"><span class="hold-k">' + esc(h.label) + "</span>" + esc(e.holdReason) + "</div>"
+          : "";
+
+        var safeCommitStr = safeCommit(e.commit);
+        var cHref = commitHref(e);
+        var commitHtml = safeCommitStr
+          ? (cHref
+              ? '<a class="btn dim" href="' + esc(cHref) + '" target="_blank" rel="noopener">' + esc(safeCommitStr.slice(0, 7)) + "</a>"
+              : "<span>" + esc(safeCommitStr.slice(0, 7)) + "</span>")
+          : "";
+        var trail = '<div class="trail">' +
+          "<span>" + esc(e.branch || "") + (commitHtml ? " @ " + commitHtml : "") + "</span>" +
+          (e.promptRef
+            ? '<a class="btn lamp" href="/portrait/tinker">✦ 燈工房：' + esc(e.promptRef) + " →</a>"
+            : "") +
+          "</div>";
+
+        var tagsHtml = (e.tags || []).map(function (t) {
+          return '<span class="tag">' + esc(t) + "</span>";
+        }).join("");
+
+        return '<article class="entry" data-id="' + esc(e.id) + '">' +
+          '<div class="entry-head">' +
+            '<h2 class="topic">' + esc(e.title) + "</h2>" +
+            '<div class="head-badges">' +
+              '<span class="hold-tag ' + esc(e.holdType) + '" title="' + esc(h.desc) + '">' + esc(h.label) + "</span>" +
+              '<span class="seal" title="' + esc(k.hint) + '">' + esc(k.seal) + "</span>" +
+            "</div>" +
+          "</div>" +
+          '<p class="summary">' + esc(e.summary) + "</p>" +
+          holdNoteHtml +
+          '<div class="meta">' +
+            '<button class="proj-link" data-place="' + esc(e.project) + '" title="只看 ' + esc(e.project) + '">' + esc(e.project) + "</button>" +
+            '<span class="ver-pill">' + esc(e.version) + "</span>" +
+            (e.dirty ? '<span class="dirty-mark">＊未定稿</span>' : "") +
+            (isoDay ? "<span>" + esc(isoDay) + "</span>" : "") +
+            (e.harness ? "<span>" + esc(e.harness) + "</span>" : "") +
+            tagsHtml +
+          "</div>" +
+          '<details class="crystal-details" data-drawer="' + esc(e.id) + '"' + (isOpen ? " open" : "") + ">" +
+            '<summary><span class="sum-left">' + esc(drawerLabel(e)) + '</span><span class="kind-hint">' + esc(k.seal) + "</span></summary>" +
+            '<div class="crystal-body">' +
+              // bodyHtml is server-sanitized via lib/markdown.ts (rehype-sanitize)
+              // at write/edit time — the ONLY dynamic HTML inserted raw.
+              // Every other dynamic string above is escaped with esc().
+              (e.bodyHtml || "") +
+              renderAttachments(e) +
+              trail +
+            "</div>" +
+          "</details>" +
+        "</article>";
+      }
+
+      // Wrap server-rendered <pre><code> blocks in the approved code-box chrome
+      // with a working 複製 button. Text is copied from textContent (never HTML).
+      function enhanceCodeBlocks(root) {
+        var pres = root.querySelectorAll(".crystal-body > pre");
+        for (var i = 0; i < pres.length; i++) {
+          (function (pre) {
+            var codeEl = pre.querySelector("code");
+            var lang = "";
+            if (codeEl) {
+              var m = /language-([\w+-]+)/.exec(codeEl.className || "");
+              if (m) lang = m[1];
+            }
+            var box = document.createElement("div");
+            box.className = "code-box";
+            var bar = document.createElement("div");
+            bar.className = "code-bar";
+            var left = document.createElement("span");
+            left.textContent = "code";
+            var langSpan = document.createElement("span");
+            langSpan.className = "lang";
+            langSpan.textContent = lang;
+            left.appendChild(langSpan);
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn dim";
+            btn.textContent = "複製";
+            btn.addEventListener("click", function () {
+              var text = codeEl ? codeEl.textContent : pre.textContent;
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text || "");
+              }
+              btn.textContent = "已複製";
+              setTimeout(function () { btn.textContent = "複製"; }, 1200);
+            });
+            bar.appendChild(left);
+            bar.appendChild(btn);
+            pre.parentNode.insertBefore(box, pre);
+            box.appendChild(bar);
+            box.appendChild(pre);
+          })(pres[i]);
+        }
+      }
+
+      function render() {
+        if (!loaded) return;
+        renderControls();
+        var list = filteredEntries();
+        $("#count").textContent = list.length + " 帖";
+
+        var listEl = $("#list");
+        if (!list.length) {
+          listEl.innerHTML = '<div class="empty">此境未有帖。</div>';
+          return;
+        }
+
+        if (S.view === "place") {
+          var grouped = {};
+          var order = [];
+          list.forEach(function (e) {
+            if (!grouped[e.project]) { grouped[e.project] = []; order.push(e.project); }
+            grouped[e.project].push(e);
+          });
+          listEl.innerHTML = order.map(function (proj) {
+            var items = grouped[proj];
+            return '<div class="place-head">◆ ' + esc(proj) + ' <span class="place-count">' + items.length + "</span></div>" +
+              items.map(renderEntry).join("");
+          }).join("");
+        } else {
+          listEl.innerHTML = list.map(renderEntry).join("");
+        }
+        enhanceCodeBlocks(listEl);
+      }
+
+      document.addEventListener("click", function (ev) {
+        var target = ev.target.closest("[data-hold],[data-place],[data-kind]");
+        if (!target) return;
+
+        if (target.dataset.hold !== undefined) {
+          S.hold = target.dataset.hold ? (S.hold === target.dataset.hold ? null : target.dataset.hold) : null;
+          render();
+        } else if (target.dataset.place !== undefined) {
+          S.place = target.dataset.place ? (S.place === target.dataset.place ? null : target.dataset.place) : null;
+          render();
+        } else if (target.dataset.kind !== undefined) {
+          S.kind = target.dataset.kind ? (S.kind === target.dataset.kind ? null : target.dataset.kind) : null;
+          render();
+        }
+      });
+
+      document.addEventListener("toggle", function (ev) {
+        var details = ev.target;
+        if (!details.matches || !details.matches("details[data-drawer]")) return;
+        var id = details.dataset.drawer;
+        if (details.open) S.open.add(id);
+        else S.open.delete(id);
+      }, true);
+
+      function setView(view) {
+        S.view = view;
+        $("#vChrono").setAttribute("aria-pressed", String(view === "chrono"));
+        $("#vPlace").setAttribute("aria-pressed", String(view === "place"));
+        render();
+      }
+
+      $("#vChrono").onclick = function () { setView("chrono"); };
+      $("#vPlace").onclick = function () { setView("place"); };
+      $("#openAll").onchange = function (ev) {
+        S.all = ev.target.checked;
+        render();
+      };
+
+      fetch("/api/afterglow-entries", { cache: "no-store" })
+        .then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        })
+        .then(function (data) {
+          ENTRIES = (data && data.entries) || [];
+          loaded = true;
+          render();
+          if (!ENTRIES.length) {
+            $("#list").innerHTML = '<div class="empty">此境未有帖。</div>';
+          }
+        })
+        .catch(function (err) {
+          loaded = false;
+          $("#list").innerHTML = '<p class="load-err">帖載入失敗：' + esc(err.message) + "</p>";
+        });
+    })();
+  </script>
+</body>
+</html>

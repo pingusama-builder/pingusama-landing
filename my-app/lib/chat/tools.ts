@@ -209,7 +209,7 @@ export function buildToolAuditRun(input: {
   }
 }
 
-const SITE_CATEGORIES: SiteCategory[] = ["blog", "shelf", "vault", "tools", "code"]
+const SITE_CATEGORIES: SiteCategory[] = ["blog", "shelf", "vault", "tools", "code", "afterglow"]
 
 // ── Web→memory gate ───────────────────────────────────────────────────────
 // Applies ONLY when save_memory is called in a turn where ctx.webTouched is
@@ -374,14 +374,14 @@ export const CHAT_TOOLS: MistralTool[] = [
     type: "function",
     function: {
       name: "refresh_awareness",
-      description: `Re-sync the bot's per-category awareness of the site from live source (deterministic — no LLM). Call this when the user mentions the site changed (new post, new book, new vault link, new feature) or at the start of a conversation to catch up. Updates the site:blog / site:shelf / site:vault / site:tools / site:code memories and reports what changed. This is how you stay aware of site updates — it only writes to chat_memories, never to site content.`,
+      description: `Re-sync the bot's per-category awareness of the site from live source (deterministic — no LLM). Call this when the user mentions the site changed (new post, new book, new vault link, new feature) or at the start of a conversation to catch up. Updates the site:blog / site:shelf / site:vault / site:tools / site:code / site:afterglow memories and reports what changed. This is how you stay aware of site updates — it only writes to chat_memories, never to site content.`,
       parameters: {
         type: "object",
         properties: {
           category: {
             type: "string",
             enum: SITE_CATEGORIES,
-            description: "Optional: refresh just one category. Omit to refresh all five.",
+            description: "Optional: refresh just one category. Omit to refresh all six.",
           },
         },
       },

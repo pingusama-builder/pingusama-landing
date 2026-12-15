@@ -73,6 +73,21 @@
     }
     .back:hover { color: var(--lamp-amber); }
 
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .to-afterglow {
+      font-family: "VT323", monospace;
+      font-size: 1.05rem;
+      letter-spacing: 0.04em;
+      color: var(--lamp-amber);
+      text-decoration: none;
+    }
+    .to-afterglow:hover { color: #f2d39a; }
+
     .workshop-head {
       position: relative;
       text-align: center;
@@ -369,7 +384,10 @@
 </head>
 <body>
   <main class="wrap">
-    <a class="back" href="/">← 返回首頁</a>
+    <nav class="topbar">
+      <a class="back" href="/">← 返回首頁</a>
+      <a class="to-afterglow" href="/portrait/afterglow">返景 ›</a>
+    </nav>
 
     <header class="workshop-head">
       <div class="lamp-glow" aria-hidden="true"></div>

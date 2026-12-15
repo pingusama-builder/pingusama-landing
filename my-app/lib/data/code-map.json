@@ -1,6 +1,18 @@
 {
-  "generatedAt": "2026-07-11T02:13:16.194Z",
+  "generatedAt": "2026-12-15T07:03:44.243Z",
   "routes": [
+    {
+      "path": "/admin/afterglow/edit/:slug",
+      "file": "app/admin/afterglow/edit/[slug]/page.tsx"
+    },
+    {
+      "path": "/admin/afterglow/new",
+      "file": "app/admin/afterglow/new/page.tsx"
+    },
+    {
+      "path": "/admin/afterglow",
+      "file": "app/admin/afterglow/page.tsx"
+    },
     {
       "path": "/admin/bench",
       "file": "app/admin/bench/page.tsx"
@@ -18,6 +30,10 @@
       "file": "app/admin/blog/page.tsx"
     },
     {
+      "path": "/admin/chalk-days",
+      "file": "app/admin/chalk-days/page.tsx"
+    },
+    {
       "path": "/admin/chat/memories",
       "file": "app/admin/chat/memories/page.tsx"
     },
@@ -30,12 +46,76 @@
       "file": "app/admin/login/page.tsx"
     },
     {
+      "path": "/admin/threadsave",
+      "file": "app/admin/threadsave/page.tsx"
+    },
+    {
+      "path": "/admin/tinker/edit/:slug",
+      "file": "app/admin/tinker/edit/[slug]/page.tsx"
+    },
+    {
+      "path": "/admin/tinker/new",
+      "file": "app/admin/tinker/new/page.tsx"
+    },
+    {
+      "path": "/admin/tinker",
+      "file": "app/admin/tinker/page.tsx"
+    },
+    {
+      "path": "/api/afterglow-entries/route.ts (API)",
+      "file": "app/api/afterglow-entries/route.ts"
+    },
+    {
+      "path": "/api/afterglow/:id/confirm-attachments/route.ts (API)",
+      "file": "app/api/afterglow/[id]/confirm-attachments/route.ts"
+    },
+    {
+      "path": "/api/afterglow/:id/upload-urls/route.ts (API)",
+      "file": "app/api/afterglow/[id]/upload-urls/route.ts"
+    },
+    {
+      "path": "/api/afterglow/attachments/:entryId/:name/route.ts (API)",
+      "file": "app/api/afterglow/attachments/[entryId]/[name]/route.ts"
+    },
+    {
+      "path": "/api/afterglow/ingest/route.ts (API)",
+      "file": "app/api/afterglow/ingest/route.ts"
+    },
+    {
+      "path": "/api/bench/add-book/route.ts (API)",
+      "file": "app/api/bench/add-book/route.ts"
+    },
+    {
+      "path": "/api/blog-companion/route.ts (API)",
+      "file": "app/api/blog-companion/route.ts"
+    },
+    {
+      "path": "/api/chalk-admin/route.ts (API)",
+      "file": "app/api/chalk-admin/route.ts"
+    },
+    {
       "path": "/api/chat/route.ts (API)",
       "file": "app/api/chat/route.ts"
     },
     {
+      "path": "/api/habit-sync/route.ts (API)",
+      "file": "app/api/habit-sync/route.ts"
+    },
+    {
       "path": "/api/me/route.ts (API)",
       "file": "app/api/me/route.ts"
+    },
+    {
+      "path": "/api/threadsave-admin/route.ts (API)",
+      "file": "app/api/threadsave-admin/route.ts"
+    },
+    {
+      "path": "/api/threadsave-sync/route.ts (API)",
+      "file": "app/api/threadsave-sync/route.ts"
+    },
+    {
+      "path": "/api/tinker-entries/route.ts (API)",
+      "file": "app/api/tinker-entries/route.ts"
     },
     {
       "path": "/blog/:slug",
@@ -58,11 +138,23 @@
       "file": "app/blog/tag/[tag]/page.tsx"
     },
     {
+      "path": "/chalk-days",
+      "file": "app/chalk-days/page.tsx"
+    },
+    {
       "path": "/",
       "file": "app/page.tsx"
+    },
+    {
+      "path": "/tools",
+      "file": "app/tools/page.tsx"
     }
   ],
   "components": [
+    {
+      "name": "AdminAfterglowTable",
+      "file": "components/AdminAfterglowTable.tsx"
+    },
     {
       "name": "AdminHeader",
       "file": "components/AdminHeader.tsx"
@@ -70,6 +162,18 @@
     {
       "name": "AdminPostTable",
       "file": "components/AdminPostTable.tsx"
+    },
+    {
+      "name": "AdminTinkerTable",
+      "file": "components/AdminTinkerTable.tsx"
+    },
+    {
+      "name": "AfterglowEditor",
+      "file": "components/AfterglowEditor.tsx"
+    },
+    {
+      "name": "BenchDiagnostics",
+      "file": "components/BenchDiagnostics.tsx"
     },
     {
       "name": "BenchEditor",
@@ -82,6 +186,34 @@
     {
       "name": "BenchWagon",
       "file": "components/BenchWagon.tsx"
+    },
+    {
+      "name": "BlogCompanion",
+      "file": "components/BlogCompanion.tsx"
+    },
+    {
+      "name": "BookAddProgress",
+      "file": "components/BookAddProgress.tsx"
+    },
+    {
+      "name": "BookCoverEditor",
+      "file": "components/BookCoverEditor.tsx"
+    },
+    {
+      "name": "BookFinder",
+      "file": "components/BookFinder.tsx"
+    },
+    {
+      "name": "BookWagonView",
+      "file": "components/BookWagonView.tsx"
+    },
+    {
+      "name": "ChalkAdmin",
+      "file": "components/ChalkAdmin.tsx"
+    },
+    {
+      "name": "ChalkCalendarRefined",
+      "file": "components/ChalkCalendarRefined.tsx"
     },
     {
       "name": "ChatFab",
@@ -110,6 +242,10 @@
     {
       "name": "LandingPage",
       "file": "components/LandingPage.tsx"
+    },
+    {
+      "name": "MarkdownText",
+      "file": "components/MarkdownText.tsx"
     },
     {
       "name": "MemoriesManager",
@@ -144,11 +280,102 @@
       "file": "components/TagList.tsx"
     },
     {
+      "name": "ThreadsaveLibrary",
+      "file": "components/ThreadsaveLibrary.tsx"
+    },
+    {
+      "name": "TinkerEditor",
+      "file": "components/TinkerEditor.tsx"
+    },
+    {
       "name": "Wheel",
       "file": "components/Wheel.tsx"
+    },
+    {
+      "name": "WorkbenchFeature",
+      "file": "components/WorkbenchFeature.tsx"
     }
   ],
   "lib": [
+    {
+      "file": "lib/afterglow/cleanup.ts",
+      "exports": [
+        "ORPHAN_MAX_AGE_MS",
+        "formatStorageUsage",
+        "cleanupOrphanedAfterglowObjects",
+        "removeUnreferencedAfterglowObjects"
+      ]
+    },
+    {
+      "file": "lib/afterglow/envelope.ts",
+      "purpose": "返景 (afterglow) — unified envelope parser + validator.",
+      "exports": [
+        "MAX_ENVELOPE_BYTES",
+        "MAX_ENVELOPE_CHARS",
+        "MAX_SUMMARY_CHARS",
+        "MAX_HOLD_REASON_CHARS",
+        "MAX_TITLE_CHARS",
+        "MAX_ATTACHMENT_BYTES",
+        "MAX_ENTRY_ATTACHMENT_BYTES",
+        "MAX_TOTAL_STORAGE_BYTES",
+        "AFTERGLOW_KINDS",
+        "AFTERGLOW_HOLD_TYPES",
+        "AFTERGLOW_STATUSES",
+        "AfterglowKind",
+        "AfterglowHoldType",
+        "AfterglowStatus",
+        "ATTACHMENT_SUFFIX_ALLOWLIST",
+        "EnvelopeError",
+        "SECRET_PATTERNS",
+        "findSecret",
+        "assertNoSecrets",
+        "isAllowedAttachmentName",
+        "isSafeAttachmentName",
+        "safeAttachmentName",
+        "attachmentStoragePath",
+        "ParsedAttachment",
+        "ParsedAfterglowEnvelope",
+        "projectSlugify",
+        "normalizeProjectRemote",
+        "computeDedupeKey",
+        "validateAttachmentList",
+        "parseAfterglowEnvelope"
+      ]
+    },
+    {
+      "file": "lib/afterglow/http.ts",
+      "purpose": "返景 HTTP helpers — bounded streaming body reader + auth/rate helpers.",
+      "exports": [
+        "INGEST_RATE_LIMIT_PER_HOUR",
+        "jsonResponse",
+        "BodyTooLargeError",
+        "readBoundedText",
+        "IngestAuthResult",
+        "verifyIngestToken",
+        "checkRateLimit",
+        "recordWrite"
+      ]
+    },
+    {
+      "file": "lib/afterglow/render.ts",
+      "exports": [
+        "renderAfterglowBodyHtml"
+      ]
+    },
+    {
+      "file": "lib/afterglow/storage.ts",
+      "exports": [
+        "AFTERGLOW_BUCKET",
+        "SignedUploadTarget",
+        "createAfterglowUploadUrl",
+        "createAfterglowDownloadUrl",
+        "afterglowObjectExists",
+        "removeAfterglowObject",
+        "StoredObjectInfo",
+        "afterglowHashExists",
+        "listAfterglowObjects"
+      ]
+    },
     {
       "file": "lib/auth.ts",
       "exports": [
@@ -156,6 +383,123 @@
         "isAdmin",
         "getCurrentUser",
         "requireAdmin"
+      ]
+    },
+    {
+      "file": "lib/bench-diagnostics.ts",
+      "exports": [
+        "BenchEvent",
+        "BENCH_EVENT_LIMIT",
+        "safeEvent",
+        "readBenchEvents",
+        "recordBenchEvent",
+        "clearBenchEvents",
+        "diagnoseBench"
+      ]
+    },
+    {
+      "file": "lib/bench-trace.ts",
+      "exports": [
+        "traceBench",
+        "collectBenchTrace"
+      ]
+    },
+    {
+      "file": "lib/blog/proposals.ts",
+      "exports": [
+        "ProposalField",
+        "ProposalRange",
+        "Proposal",
+        "DraftSnapshot",
+        "UndoTarget",
+        "ApplyResult",
+        "draftRevision",
+        "findOccurrences",
+        "validateProposal",
+        "applyProposalToForm"
+      ]
+    },
+    {
+      "file": "lib/book-add-client.ts",
+      "exports": [
+        "BookAddClientError",
+        "confirmBookAdd",
+        "bookAddTraceMessage"
+      ]
+    },
+    {
+      "file": "lib/book-add-types.ts",
+      "exports": [
+        "ShelfSection",
+        "BookAddStep",
+        "bookAddSteps",
+        "BookAddInput",
+        "BookAddProgress",
+        "BookAddResult",
+        "BookAddEvent"
+      ]
+    },
+    {
+      "file": "lib/book-add.ts",
+      "exports": [
+        "runBookAdd"
+      ]
+    },
+    {
+      "file": "lib/book-cover-display.ts",
+      "exports": [
+        "coverDisplay"
+      ]
+    },
+    {
+      "file": "lib/book-cover-rescue.ts",
+      "exports": [
+        "classifyCoverSource",
+        "editionCoverFromHtml",
+        "CoverBookContext",
+        "CoverDiscovery",
+        "editionCoverFromExtract",
+        "rescueEditionCover",
+        "publisherEditionPage",
+        "findEditionCover"
+      ]
+    },
+    {
+      "file": "lib/book-cover-types.ts",
+      "exports": [
+        "CoverFailureReason",
+        "coverFailureMessage",
+        "BookCoverAsset"
+      ]
+    },
+    {
+      "file": "lib/book-search-providers.ts",
+      "exports": [
+        "safeBookUrl",
+        "parseBookPage",
+        "bookProviders"
+      ]
+    },
+    {
+      "file": "lib/book-search.ts",
+      "exports": [
+        "BookLanguage",
+        "BookSearchInput",
+        "FoundBook",
+        "BookCandidate",
+        "BookLead",
+        "BookSearchResult",
+        "SearchProviders",
+        "titleQueries",
+        "inferLanguage",
+        "sameWork",
+        "searchBooks"
+      ]
+    },
+    {
+      "file": "lib/book-selection.ts",
+      "exports": [
+        "validateShelf"
       ]
     },
     {
@@ -170,6 +514,7 @@
         "WarmStatus",
         "WarmResult",
         "fetchBookByIsbn",
+        "fetchBookByOpenLibrary",
         "warmBookToRow",
         "warmBook",
         "resolveShelf",
@@ -186,6 +531,23 @@
       ]
     },
     {
+      "file": "lib/chalk-sync.ts",
+      "exports": [
+        "Stroke",
+        "Habit",
+        "Mark",
+        "Snapshot",
+        "StoredCalendar",
+        "MAX_BYTES",
+        "validateSnapshot",
+        "publicCalendar",
+        "digest",
+        "CalendarRepository",
+        "reply",
+        "makeHandlers"
+      ]
+    },
+    {
       "file": "lib/chat/awareness.ts",
       "exports": [
         "SiteCategory",
@@ -195,6 +557,45 @@
         "AwarenessRefreshResult",
         "refreshAwareness",
         "readCode"
+      ]
+    },
+    {
+      "file": "lib/chat/chat-turn.ts",
+      "purpose": "chat-turn — the deep module that owns one chat turn.",
+      "exports": [
+        "ChatRequestBody",
+        "TurnInput",
+        "TurnEvent",
+        "TurnResult",
+        "runChatTurn"
+      ]
+    },
+    {
+      "file": "lib/chat/companion-prompt.ts",
+      "exports": [
+        "ReviewMode",
+        "buildCompanionPrompt"
+      ]
+    },
+    {
+      "file": "lib/chat/companion-tools.ts",
+      "exports": [
+        "CompanionDraft",
+        "FictionReviewPayload",
+        "CompanionToolResult",
+        "COMPANION_ALLOWED",
+        "COMPANION_TOOLS",
+        "FICTION_REVIEW_TOOL",
+        "companionToolsFor",
+        "executeProposal",
+        "executeFictionReview",
+        "executeCompanionToolCall"
+      ]
+    },
+    {
+      "file": "lib/chat/debug-log.ts",
+      "exports": [
+        "debugLogToMarkdown"
       ]
     },
     {
@@ -208,6 +609,29 @@
       ]
     },
     {
+      "file": "lib/chat/fiction-terminal.ts",
+      "purpose": "Pure detector for the fiction structured-terminal bypass (advisor phase B9 Q6).",
+      "exports": [
+        "detectPseudoToolCall",
+        "TerminalExpectationInput",
+        "evaluateTerminalExpectation"
+      ]
+    },
+    {
+      "file": "lib/chat/infer.ts",
+      "purpose": "Two-pass memory inference. Reads a thread's transcript, extracts candidate",
+      "exports": [
+        "InferenceSummary",
+        "inferMemoriesFromThread"
+      ]
+    },
+    {
+      "file": "lib/chat/messages.ts",
+      "exports": [
+        "rowToMistral"
+      ]
+    },
+    {
       "file": "lib/chat/mistral.ts",
       "purpose": "Thin client over the Mistral La Plateforme chat completions API.",
       "exports": [
@@ -217,10 +641,45 @@
         "ToolChoice",
         "AccumulatedMessage",
         "MISTRAL_ENDPOINT",
+        "isOllamaBackend",
         "getMistralApiKey",
         "getMistralModel",
+        "getReasoningEffort",
+        "getReasoningModel",
+        "isReasoningModel",
+        "getNarrowSubstrate",
+        "reasoningEffortForModel",
+        "extractTextContent",
+        "extractReasoningContent",
         "mistralTurn",
         "mistralStream"
+      ]
+    },
+    {
+      "file": "lib/chat/models.ts",
+      "purpose": "Model registry + difficulty routing for the companion.",
+      "exports": [
+        "ModelTier",
+        "ModelPreference",
+        "DifficultyBand",
+        "COMPANION_MODEL",
+        "MODEL_TIERS",
+        "DEFAULT_TIER",
+        "MODEL_PREFERENCES",
+        "bandToTier",
+        "classifyDifficulty",
+        "classifyDifficultyHybrid",
+        "resolveModel"
+      ]
+    },
+    {
+      "file": "lib/chat/post-read.ts",
+      "exports": [
+        "POST_BODY_MAX_CHARS",
+        "detectPostReviewIntent",
+        "formatPostForPrompt",
+        "readPostForTool",
+        "loadNewestPostForPrompt"
       ]
     },
     {
@@ -230,18 +689,85 @@
       ]
     },
     {
+      "file": "lib/chat/query-rewrite.ts",
+      "purpose": "Web-search query rewrite + subject extraction.",
+      "exports": [
+        "SearchQueryRewrite",
+        "parseRewriteJson",
+        "normalizeRewrite",
+        "rewriteSearchQueries"
+      ]
+    },
+    {
+      "file": "lib/chat/stream-updater.ts",
+      "purpose": "Pure state-updater helpers for streaming transcripts (chat + blog companion).",
+      "exports": [
+        "LineRole",
+        "appendAssistantDelta"
+      ]
+    },
+    {
+      "file": "lib/chat/tavily-search.ts",
+      "purpose": "Thin read-only adapter around Tavily's basic search API.",
+      "exports": [
+        "WebSource",
+        "WebResearch",
+        "getTavilyApiKey",
+        "searchWeb",
+        "ExtractedPage",
+        "MAX_EXTRACT_CHARS_PER_PAGE",
+        "extractPages",
+        "FormatEvidenceOptions",
+        "formatWebEvidence",
+        "subjectInSources",
+        "formatWebEvidenceGuarded",
+        "mergeWebResearch",
+        "rankSources"
+      ]
+    },
+    {
       "file": "lib/chat/tools.ts",
       "exports": [
         "ToolContext",
+        "WebResearchSnapshot",
+        "mergeWebResearch",
+        "snapshotWebResearch",
+        "buildPipelineAuditRun",
+        "buildToolAuditRun",
         "CHAT_TOOLS",
         "ToolResult",
         "executeToolCall"
       ]
     },
     {
+      "file": "lib/chat/web-trigger.ts",
+      "purpose": "Per-turn \"needs-web?\" classifier — decides whether the companion runs web",
+      "exports": [
+        "WebDecision",
+        "WebTriggerResult",
+        "classifyWebNeed",
+        "parseWebDecision",
+        "WEB_TRIGGER_SYSTEM",
+        "decideWebEnabled",
+        "SuggestionReason",
+        "VerificationSuggestion",
+        "detectExternalVerificationNeed"
+      ]
+    },
+    {
+      "file": "lib/chat/writing-context.ts",
+      "exports": [
+        "buildWritingContext"
+      ]
+    },
+    {
       "file": "lib/covers.ts",
       "exports": [
+        "CoverImage",
         "CoverResult",
+        "decodeCoverBytes",
+        "verifiedCoverSourceUrl",
+        "fetchVerifiedCoverImage",
         "fetchCoverBytes"
       ]
     },
@@ -252,11 +778,37 @@
       ]
     },
     {
+      "file": "lib/db/afterglow.ts",
+      "exports": [
+        "AfterglowKind",
+        "AfterglowHoldType",
+        "AfterglowStatus",
+        "AfterglowAttachment",
+        "AfterglowEntry",
+        "CreateAfterglowEntryInput",
+        "UpdateAfterglowEntryInput",
+        "getPublishedAfterglowEntries",
+        "getAfterglowEntries",
+        "getAfterglowEntryById",
+        "getAfterglowEntryBySlug",
+        "findAfterglowEntriesByDedupeKey",
+        "getAfterglowSlugs",
+        "createAfterglowEntry",
+        "updateAfterglowEntry",
+        "deleteAfterglowEntry",
+        "getAfterglowStorageUsage",
+        "countRecentAfterglowWrites",
+        "recordAfterglowWrite"
+      ]
+    },
+    {
       "file": "lib/db/bench.ts",
       "exports": [
         "loadShelf",
         "loadVault",
         "saveShelf",
+        "readShelfSnapshot",
+        "saveShelfIfUnchanged",
         "saveVault"
       ]
     },
@@ -273,6 +825,12 @@
       ]
     },
     {
+      "file": "lib/db/chalk.ts",
+      "exports": [
+        "calendarRepository"
+      ]
+    },
+    {
       "file": "lib/db/chat.ts",
       "exports": [
         "MemoryType",
@@ -280,6 +838,12 @@
         "MessageRole",
         "MemoryRow",
         "ChatThread",
+        "DebugTelemetry",
+        "WebResearchSourceAudit",
+        "WebResearchPageAudit",
+        "WebResearchRun",
+        "WebResearchAudit",
+        "CompanionDebugLog",
         "ChatMessageRow",
         "NAME_RE",
         "MAX_CONTENT",
@@ -287,6 +851,7 @@
         "isValidName",
         "assertMemoryInput",
         "assertPersonalName",
+        "assertWritingPrefName",
         "RecallOptions",
         "recallMemories",
         "SaveMemoryInput",
@@ -301,11 +866,30 @@
         "listThreads",
         "renameThread",
         "touchThread",
+        "setThreadModelPreference",
+        "setOneTurnOverride",
+        "consumeOneTurnOverride",
         "appendMessage",
         "getMessages",
+        "SourceChoice",
+        "PendingSourceChoice",
+        "SuggestionReasonInput",
+        "insertPendingChoice",
+        "loadPendingChoice",
+        "resolvePendingChoice",
+        "deleteThread",
+        "deleteMemoriesSourcedFromThread",
+        "countMemoriesSourcedFromThread",
         "listAllMemories",
         "setMemoryActive",
-        "updateMemoryContent"
+        "updateMemoryContent",
+        "touchInferredAt",
+        "listIdleUnprocessedThreads",
+        "getChatThread",
+        "getCompanionThread",
+        "getOrCreateCompanionThread",
+        "listChatThreads",
+        "listIdleChatThreads"
       ]
     },
     {
@@ -327,10 +911,34 @@
       ]
     },
     {
+      "file": "lib/db/threadsave.ts",
+      "exports": [
+        "threadsaveRepository"
+      ]
+    },
+    {
+      "file": "lib/db/tinker.ts",
+      "exports": [
+        "TinkerStatus",
+        "TinkerSource",
+        "TinkerEntry",
+        "CreateTinkerEntryInput",
+        "UpdateTinkerEntryInput",
+        "getPublishedTinkerEntries",
+        "getTinkerEntries",
+        "getTinkerEntryBySlug",
+        "getTinkerEntryById",
+        "createTinkerEntry",
+        "updateTinkerEntry",
+        "deleteTinkerEntry"
+      ]
+    },
+    {
       "file": "lib/isbn.ts",
       "exports": [
         "isValidIsbn13",
-        "normalizeIsbn13"
+        "normalizeIsbn13",
+        "canonicalIsbn"
       ]
     },
     {
@@ -338,6 +946,14 @@
       "exports": [
         "MarkdownParseResult",
         "parseMarkdown"
+      ]
+    },
+    {
+      "file": "lib/shelf-covers.ts",
+      "exports": [
+        "editionKey",
+        "storeCoverAsset",
+        "prepareShelfCovers"
       ]
     },
     {
@@ -371,19 +987,56 @@
       "exports": [
         "UploadResult",
         "uploadBlogImage",
-        "getImageExtensionFromType"
+        "getImageExtensionFromType",
+        "validateTinkerSource",
+        "uploadTinkerSource"
+      ]
+    },
+    {
+      "file": "lib/threadsave-library.ts",
+      "exports": [
+        "LibraryFilter",
+        "filterArchives"
+      ]
+    },
+    {
+      "file": "lib/threadsave-sync.ts",
+      "exports": [
+        "MediaLink",
+        "ThreadPost",
+        "SavedThread",
+        "Snapshot",
+        "Receipt",
+        "ThreadsaveRepository",
+        "MAX_BYTES",
+        "digest",
+        "reply",
+        "validateSnapshot",
+        "makeHandlers"
       ]
     },
     {
       "file": "lib/tools.ts",
       "exports": [
         "ToolKey",
+        "ToolPlacement",
+        "ToolStatus",
+        "CompassDirection",
         "Tool",
-        "TOOLS"
+        "TOOLS",
+        "COMPASS_ORDER",
+        "getCompassTools",
+        "getWorkbenchTool",
+        "getCatalogueTools",
+        "getActiveTools"
       ]
     }
   ],
   "dataSources": [
+    {
+      "name": "afterglow",
+      "file": "lib/db/afterglow.ts"
+    },
     {
       "name": "bench",
       "file": "lib/db/bench.ts"
@@ -393,38 +1046,56 @@
       "file": "lib/db/books.ts"
     },
     {
+      "name": "chalk",
+      "file": "lib/db/chalk.ts"
+    },
+    {
       "name": "chat",
       "file": "lib/db/chat.ts"
     },
     {
       "name": "posts",
       "file": "lib/db/posts.ts"
+    },
+    {
+      "name": "threadsave",
+      "file": "lib/db/threadsave.ts"
+    },
+    {
+      "name": "tinker",
+      "file": "lib/db/tinker.ts"
     }
   ],
   "tools": [
     {
       "id": "epub",
       "title": "sim2trad 簡繁書轉換",
-      "status": "Live",
+      "status": "live",
       "href": "https://sim2trad-ebook-converter.vercel.app"
     },
     {
       "id": "words",
       "title": "Name of the Words",
-      "status": "Live",
+      "status": "live",
       "href": "https://name-of-words.vercel.app"
     },
     {
       "id": "vn",
       "title": "VN Finder",
-      "status": "Live",
+      "status": "live",
       "href": "https://vn-finder.vercel.app"
     },
     {
       "id": "sw",
       "title": "Summoners War Parser",
-      "status": "Live",
+      "status": "live",
       "href": "https://sw-parser.vercel.app"
+    },
+    {
+      "id": "reddit",
+      "title": "Reddit Explorer",
+      "status": "live",
+      "href": "https://reddit-explorer-rogue.vercel.app/"
     }
   ],
   "envVars": [
@@ -447,6 +1118,36 @@
       "name": "GOOGLE_BOOKS_API_KEY",
       "required": true,
       "public": false
+    },
+    {
+      "name": "MISTRAL_API_KEY",
+      "required": true,
+      "public": false
+    },
+    {
+      "name": "MISTRAL_MODEL",
+      "required": true,
+      "public": false
+    },
+    {
+      "name": "OLLAMA_BASE_URL",
+      "required": true,
+      "public": false
+    },
+    {
+      "name": "OLLAMA_MODEL",
+      "required": true,
+      "public": false
+    },
+    {
+      "name": "OLLAMA_API_KEY",
+      "required": true,
+      "public": false
+    },
+    {
+      "name": "AFTERGLOW_INGEST_TOKEN",
+      "required": true,
+      "public": false
     }
   ],
   "designTokens": {
@@ -461,6 +1162,10 @@
       },
       {
         "name": "--bg-card-hi",
+        "value": "#FAF3E0"
+      },
+      {
+        "name": "--paper",
         "value": "#FAF3E0"
       },
       {
@@ -535,7 +1240,7 @@
   "keyFiles": [
     {
       "path": "lib/tools.ts",
-      "content": "export type ToolKey = \"epub\" | \"vn\" | \"sw\" | \"words\";\n\nexport interface Tool {\n  eyebrow: string;\n  title: string;\n  nature: string;\n  desc: string;\n  status: string;\n  statusKind: \"live\" | \"local\" | \"wip\";\n  href: string;\n}\n\nexport const TOOLS: Record<ToolKey, Tool> = {\n  epub: {\n    eyebrow: \"the tamer · converter\",\n    title: \"sim2trad 簡繁書轉換\",\n    nature:\n      \"你愛讀《凡人修仙傳》、《詭秘之主》但不喜歡簡體字？ Me too。所以我寫了這個，專為超大網絡小說而設的轉換器，連目錄一起。\",\n    desc: \"Upload EPUB, DOCX, or TXT novels in Simplified Chinese and get split, converted Traditional Chinese output (s2t / s2hk / s2tw / s2twp) as real EPUB or TXT files. MOBI and AZW3 are not supported.\",\n    status: \"Live\",\n    statusKind: \"live\",\n    href: \"https://sim2trad-ebook-converter.vercel.app\",\n  },\n  words: {\n    eyebrow: \"the keeper · vocab\",\n    title: \"Name of the Words\",\n    nature: \"Its true name: catching the words you almost let go.\",\n    desc: \"A pocket vocabulary app. Save a word today, see it again tomorrow, let the ones that matter root themselves and forget the rest.\",\n    status: \"Live\",\n    statusKind: \"live\",\n    href: \"https://name-of-words.vercel.app\",\n  },\n  vn: {\n    eyebrow: \"the compass · discovery\",\n    title: \"VN Finder\",\n    nature: \"Its true name: a small map of stories I kept replaying.\",\n    desc: \"Look up visual novels by character, route, or scene. Built from the data of games I couldn't stop thinking about long after the credits rolled.\",\n    status: \"Live\",\n    statusKind: \"live\",\n    href: \"https://vn-finder.vercel.app\",\n  },\n  sw: {\n    eyebrow: \"the scribe · parser\",\n    title: \"Summoners War Parser\",\n    nature: \"Its true name: reading the runes of a save file.\",\n    desc: \"Upload your Summoners War save file and inspect runes, monsters, and artifacts. The parser reads the JSON export and turns it into a browsable web dashboard.\",\n    status: \"Live\",\n    statusKind: \"live\",\n    href: \"https://sw-parser.vercel.app\",\n  },\n};\n"
+      "content": "export type ToolKey = \"epub\" | \"vn\" | \"sw\" | \"words\" | \"reddit\";\r\n\r\nexport type ToolPlacement =\r\n  | \"compass\"\r\n  | \"workbench\"\r\n  | \"catalogue\"\r\n  | \"archive\";\r\n\r\nexport type ToolStatus = \"live\" | \"in-progress\" | \"resting\";\r\n\r\nexport type CompassDirection = \"north\" | \"east\" | \"south\" | \"west\";\r\n\r\nexport interface Tool {\r\n  key: ToolKey;\r\n  eyebrow: string;\r\n  title: string;\r\n  nature: string;\r\n  desc: string;\r\n  status: ToolStatus;\r\n  statusLabel: string;\r\n  href: string;\r\n  placement: ToolPlacement;\r\n  compassDirection?: CompassDirection;\r\n  featuredAt?: string;\r\n}\r\n\r\nexport const TOOLS: Record<ToolKey, Tool> = {\r\n  epub: {\r\n    key: \"epub\",\r\n    eyebrow: \"the tamer · converter\",\r\n    title: \"sim2trad 簡繁書轉換\",\r\n    nature:\r\n      \"你愛讀《凡人修仙傳》、《詭秘之主》但不喜歡簡體字？ Me too。所以我寫了這個，專為超大網絡小說而設的轉換器，連目錄一起。\",\r\n    desc: \"Upload EPUB, DOCX, or TXT novels in Simplified Chinese and get split, converted Traditional Chinese output (s2t / s2hk / s2tw / s2twp) as real EPUB or TXT files. MOBI and AZW3 are not supported.\",\r\n    status: \"live\",\r\n    statusLabel: \"Live\",\r\n    href: \"https://sim2trad-ebook-converter.vercel.app\",\r\n    placement: \"compass\",\r\n    compassDirection: \"north\",\r\n  },\r\n  words: {\r\n    key: \"words\",\r\n    eyebrow: \"the keeper · vocab\",\r\n    title: \"Name of the Words\",\r\n    nature: \"Its true name: catching the words you almost let go.\",\r\n    desc: \"A pocket vocabulary app. Save a word today, see it again tomorrow, let the ones that matter root themselves and forget the rest.\",\r\n    status: \"live\",\r\n    statusLabel: \"Live\",\r\n    href: \"https://name-of-words.vercel.app\",\r\n    placement: \"compass\",\r\n    compassDirection: \"west\",\r\n  },\r\n  vn: {\r\n    key: \"vn\",\r\n    eyebrow: \"the compass · discovery\",\r\n    title: \"VN Finder\",\r\n    nature: \"Its true name: a small map of stories I kept replaying.\",\r\n    desc: \"Look up visual novels by character, route, or scene. Built from the data of games I couldn't stop thinking about long after the credits rolled.\",\r\n    status: \"live\",\r\n    statusLabel: \"Live\",\r\n    href: \"https://vn-finder.vercel.app\",\r\n    placement: \"compass\",\r\n    compassDirection: \"east\",\r\n  },\r\n  sw: {\r\n    key: \"sw\",\r\n    eyebrow: \"the scribe · parser\",\r\n    title: \"Summoners War Parser\",\r\n    nature: \"Its true name: reading the runes of a save file.\",\r\n    desc: \"Upload your Summoners War save file and inspect runes, monsters, and artifacts. The parser reads the JSON export and turns it into a browsable web dashboard.\",\r\n    status: \"live\",\r\n    statusLabel: \"Live\",\r\n    href: \"https://sw-parser.vercel.app\",\r\n    placement: \"compass\",\r\n    compassDirection: \"south\",\r\n  },\r\n  reddit: {\r\n    key: \"reddit\",\r\n    eyebrow: \"the scout · growth\",\r\n    title: \"Reddit Explorer\",\r\n    nature: \"Its true name: finding the posts worth your voice.\",\r\n    desc: \"Set your interests and a schema for what good karma candidates look like. The explorer scans communities and proposes the posts most likely to reward a genuine reply — no ghostwritten comments, just a shorter list of better places to show up.\",\r\n    status: \"live\",\r\n    statusLabel: \"Live\",\r\n    href: \"https://reddit-explorer-rogue.vercel.app/\",\r\n    placement: \"workbench\",\r\n    featuredAt: \"2026-07-14\",\r\n  },\r\n};\r\n\r\nexport const COMPASS_ORDER: CompassDirection[] = [\"north\", \"east\", \"south\", \"west\"];\r\n\r\nexport function getCompassTools(): Tool[] {\r\n  return COMPASS_ORDER.map(\r\n    (dir) =>\r\n      Object.values(TOOLS).find((t) => t.placement === \"compass\" && t.compassDirection === dir)!\r\n  );\r\n}\r\n\r\nexport function getWorkbenchTool(): Tool | null {\r\n  return Object.values(TOOLS).find((t) => t.placement === \"workbench\") || null;\r\n}\r\n\r\nexport function getCatalogueTools(): Tool[] {\r\n  return Object.values(TOOLS).filter(\r\n    (t) => t.placement === \"catalogue\" || t.placement === \"workbench\"\r\n  );\r\n}\r\n\r\nexport function getActiveTools(): Tool[] {\r\n  return Object.values(TOOLS).filter((t) => t.placement !== \"archive\");\r\n}\r\n"
     },
     {
       "path": "lib/categories.ts",
@@ -551,11 +1256,11 @@
     },
     {
       "path": "app/globals.css",
-      "content": "@import \"tailwindcss\";\n\n:root {\n  --bg:           #E8DCC4;\n  --bg-card:      #F4ECD8;\n  --bg-card-hi:   #FAF3E0;\n  --sage:         #8FA876;\n  --sage-deep:    #6E8A57;\n  --terracotta:   #C97B5C;\n  --terracotta-d: #A55E42;\n  --dusk:         #4F6D7A;\n  --gold:         #D4A85A;\n  --walnut:       #3E2C20;\n  --walnut-soft:  #5C4536;\n  --line:         #B8A584;\n\n  --font-display: var(--font-fraunces), Georgia, serif;\n  --font-body:    var(--font-nunito), system-ui, sans-serif;\n  --font-serif:   var(--font-aleo), Georgia, serif;\n\n  --radius:       14px;\n  --shadow:       0 2px 0 rgba(62,44,32,.08), 0 8px 24px rgba(62,44,32,.10);\n  --shadow-hover: 0 2px 0 rgba(62,44,32,.08), 0 14px 30px rgba(62,44,32,.14);\n}\n\n* { box-sizing: border-box; }\nhtml, body { margin: 0; padding: 0; }\n\nbody {\n  font-family: var(--font-body);\n  color: var(--walnut);\n  background: var(--bg);\n  background-image:\n    url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.31  0 0 0 0 0.22  0 0 0 0 0.13  0 0 0 0.05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\");\n  background-size: 240px 240px;\n  line-height: 1.55;\n  -webkit-font-smoothing: antialiased;\n}\n\na { color: var(--terracotta-d); text-decoration: none; border-bottom: 1px dotted var(--terracotta); }\na:hover { color: var(--terracotta); border-bottom-color: var(--terracotta); }\n\n.wrap { max-width: 1040px; margin: 0 auto; padding: 0 28px; }\n\n.top {\n  padding: 22px 0;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  font-weight: 600;\n}\n.brand {\n  font-family: var(--font-display);\n  font-weight: 800;\n  font-size: 22px;\n  color: var(--walnut);\n  letter-spacing: -0.01em;\n  border: none;\n}\n.brand .dot { color: var(--terracotta); }\n.top nav a {\n  margin-left: 22px;\n  color: var(--walnut-soft);\n  border: none;\n  font-size: 15px;\n}\n.top nav a:hover { color: var(--terracotta); }\n.top nav .pill {\n  margin-left: 18px;\n  padding: 5px 12px;\n  font-size: 11px;\n}\n.top nav .pill:hover { color: var(--walnut-soft); border-color: var(--terracotta); }\n\n.hero {\n  padding: 18px 0 8px;\n  text-align: center;\n  position: relative;\n}\n.eyebrow {\n  font-size: 12px;\n  letter-spacing: 0.22em;\n  text-transform: uppercase;\n  color: var(--dusk);\n  font-weight: 800;\n  margin-bottom: 14px;\n}\n.hero h1 {\n  font-family: var(--font-display);\n  font-weight: 800;\n  font-size: clamp(34px, 5.4vw, 52px);\n  line-height: 1.05;\n  letter-spacing: -0.02em;\n  margin: 0 0 10px;\n  color: var(--walnut);\n}\n.hero h1 em {\n  font-style: italic;\n  color: var(--terracotta);\n  font-weight: 600;\n}\n.hero .lede {\n  font-size: clamp(15px, 1.6vw, 17px);\n  max-width: 520px;\n  margin: 0 auto 22px;\n  color: var(--walnut-soft);\n}\n\n.wheel-wrap {\n  position: relative;\n  width: min(560px, 92vw);\n  aspect-ratio: 1 / 1;\n  margin: 6px auto 18px;\n  filter: drop-shadow(0 1px 0 rgba(62,44,32,.05)) drop-shadow(0 12px 24px rgba(62,44,32,.10));\n}\n.wheel-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }\n\n.point {\n  cursor: pointer;\n  transition: transform .18s ease;\n  transform-box: fill-box;\n  transform-origin: center;\n}\n.point:hover, .point:focus-visible { transform: scale(1.10); outline: none; }\n.point.locked { transform: scale(1.10); }\n.point .point-tile {\n  fill: #FBF4DF;\n  stroke: #8B6F47;\n  stroke-width: 1.6;\n  transition: fill .18s ease, stroke .18s ease;\n}\n.point:hover .point-tile, .point:focus-visible .point-tile, .point.locked .point-tile {\n  fill: #FAF3E0;\n  stroke: #C97B5C;\n}\n.point .point-icon { color: var(--terracotta); }\n.point .point-label {\n  font-family: var(--font-display);\n  font-style: italic;\n  font-size: 12px;\n  font-weight: 600;\n  fill: var(--walnut);\n  text-anchor: middle;\n  pointer-events: none;\n}\n.point .point-status {\n  font-size: 6px;\n  font-weight: 800;\n  letter-spacing: 1.2px;\n  text-transform: uppercase;\n  text-anchor: middle;\n  pointer-events: none;\n}\n.point .point-status.live { fill: var(--sage-deep); }\n.point .point-status.wip  { fill: var(--terracotta-d); }\n.point .point-status.local { fill: var(--dusk); }\n\n.motif {\n  stroke: #8B6F47;\n  stroke-width: 1.1;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n  fill: none;\n}\n.motif-fill { fill: #8FA876; stroke: #6E8A57; stroke-width: 1; }\n\n.vine {\n  stroke: #8B6F47;\n  stroke-width: 1.2;\n  stroke-linecap: round;\n  fill: none;\n}\n.vine-leaf {\n  fill: #8FA876;\n  stroke: #6E8A57;\n  stroke-width: 0.8;\n}\n\n.wheel-title {\n  font-family: var(--font-display);\n  font-style: italic;\n  font-weight: 600;\n  font-size: 13px;\n  fill: var(--walnut-soft);\n  text-anchor: middle;\n  letter-spacing: 0.02em;\n}\n\n.scene {\n  display: flex;\n  align-items: flex-end;\n  justify-content: center;\n  gap: 10px;\n  margin: 6px auto 18px;\n  max-width: 880px;\n  position: relative;\n}\n.scene .wheel-wrap {\n  flex: 0 0 auto;\n  width: min(440px, 70vw);\n  align-self: center;\n  order: 2;\n}\n.bench-wagon {\n  flex: 0 0 auto;\n  width: 156px;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: flex-end;\n  margin-bottom: 76px;\n  cursor: pointer;\n  transition: transform .25s ease;\n  position: relative;\n  order: 1;\n  background: none;\n  border: none;\n  padding: 0;\n  font: inherit;\n  color: inherit;\n}\n.bench-wagon:hover { transform: translateY(-4px); }\n.bench-wagon:focus-visible {\n  outline: 2px solid var(--terracotta);\n  outline-offset: 4px;\n  border-radius: 8px;\n}\n.runner-wrap {\n  flex: 0 0 auto;\n  width: 132px;\n  display: flex;\n  align-items: flex-end;\n  justify-content: center;\n  margin-bottom: 106px;\n  order: 3;\n}\n.runner {\n  position: relative;\n  width: 132px;\n  height: 140px;\n  cursor: pointer;\n}\n.runner.paused img,\n.runner.paused::before {\n  animation-play-state: paused !important;\n}\n.runner img {\n  position: absolute;\n  bottom: 0;\n  left: 50%;\n  width: 132px;\n  height: auto;\n  transform: translateX(-50%);\n  image-rendering: pixelated;\n  image-rendering: crisp-edges;\n  opacity: 0;\n}\n@keyframes runner-cycle {\n  0%,       12.5% { opacity: 1; }\n  12.5001%, 100%  { opacity: 0; }\n}\n.runner img.f0 { animation: runner-cycle 960ms steps(1, end) infinite       0ms; }\n.runner img.f1 { animation: runner-cycle 960ms steps(1, end) infinite    -120ms; }\n.runner img.f2 { animation: runner-cycle 960ms steps(1, end) infinite    -240ms; }\n.runner img.f3 { animation: runner-cycle 960ms steps(1, end) infinite    -360ms; }\n.runner img.f4 { animation: runner-cycle 960ms steps(1, end) infinite    -480ms; }\n.runner img.f5 { animation: runner-cycle 960ms steps(1, end) infinite    -600ms; }\n.runner img.f6 { animation: runner-cycle 960ms steps(1, end) infinite    -720ms; }\n.runner img.f7 { animation: runner-cycle 960ms steps(1, end) infinite    -840ms; }\n.runner::before {\n  content: \"\";\n  position: absolute;\n  bottom: 4px;\n  left: 50%;\n  width: 64px; height: 6px;\n  transform: translateX(-50%);\n  background: radial-gradient(closest-side, rgba(62,44,32,.22), rgba(62,44,32,0));\n  animation: runner-shadow 960ms ease-in-out infinite;\n}\n@keyframes runner-shadow {\n  0%, 100% { transform: translateX(-50%) scaleX(0.85); opacity: .55; }\n  50%      { transform: translateX(-50%) scaleX(1.00); opacity: .85; }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .runner img, .runner::before { animation: none; }\n  .runner img.f0 { opacity: 1; }\n  .bench-wagon, .bench-wagon .wagon-cover, .bench-cover,\n  .bench-overlay, .bench-card, .bench-clip {\n    transition: none;\n  }\n  .bench-wagon:hover, .bench-wagon:hover .wagon-cover { transform: none; }\n}\n\n/* =====================================================\n   BOOK WAGON — the bench as a small cart beside the wheel\n   ===================================================== */\n.wagon-body {\n  width: 100%;\n  background: linear-gradient(180deg, #D7C3A6, #CBB596);\n  border: 2px solid #9A7D5C;\n  border-radius: 12px 12px 8px 8px;\n  padding: 12px 10px 10px;\n  box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.25);\n  position: relative;\n}\n.wagon-body::before {\n  content: '';\n  position: absolute;\n  left: 6px; right: 6px; top: 4px;\n  height: 3px;\n  border-radius: 2px;\n  background: rgba(255,255,255,0.25);\n}\n\n.wagon-covers {\n  display: flex;\n  align-items: flex-end;\n  justify-content: center;\n  gap: 5px;\n  height: 104px;\n  position: relative;\n  margin-bottom: 6px;\n}\n.wagon-cover {\n  width: 42px;\n  height: 96px;\n  border-radius: 4px;\n  overflow: hidden;\n  box-shadow: 0 6px 14px rgba(75,53,39,0.22), 0 0 0 1px rgba(255,255,255,0.4) inset;\n  flex-shrink: 0;\n  transition: transform .18s ease;\n}\n.wagon-cover img { width: 100%; height: 100%; object-fit: cover; filter: sepia(0.14) saturate(0.92); display: block; }\n.wagon-cover .cover-placeholder {\n  width: 100%; height: 100%;\n  background: var(--bg-card-hi);\n  border: 1px dashed var(--line);\n}\n.bench-wagon:hover .wagon-cover { transform: translateY(-3px); }\n.wagon-cover.tilt-0 { transform: rotate(-5deg) translateY(6px); }\n.wagon-cover.tilt-1 { transform: rotate(0deg) translateY(0); }\n.wagon-cover.tilt-2 { transform: rotate(4deg) translateY(5px); }\n.bench-wagon:hover .wagon-cover.tilt-0 { transform: rotate(-5deg) translateY(-2px); }\n.bench-wagon:hover .wagon-cover.tilt-1 { transform: rotate(0deg) translateY(-6px); }\n.bench-wagon:hover .wagon-cover.tilt-2 { transform: rotate(4deg) translateY(-3px); }\n\n.wagon-label {\n  text-align: center;\n  font-family: var(--font-display);\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--walnut);\n  line-height: 1.2;\n  display: block;\n}\n.wagon-sublabel {\n  display: block;\n  font-size: 10px;\n  font-family: var(--font-body);\n  color: var(--walnut-soft);\n  font-weight: 600;\n  letter-spacing: 0.04em;\n}\n\n.wagon-wheels {\n  display: flex;\n  justify-content: space-between;\n  width: 108px;\n  margin-top: -8px;\n  position: relative;\n  z-index: 2;\n}\n.wagon-wheel {\n  width: 22px;\n  height: 22px;\n  border-radius: 50%;\n  background: #6B5039;\n  border: 2px solid #4E3A29;\n  box-shadow: 0 2px 4px rgba(0,0,0,.15);\n  display: block;\n}\n.wagon-wheel::after {\n  content: '';\n  display: block;\n  width: 5px; height: 5px;\n  border-radius: 50%;\n  background: #A68B6A;\n  margin: 6px auto 0;\n}\n\n@media (max-width: 640px) {\n  .scene {\n    flex-wrap: wrap;\n    justify-content: center;\n    gap: 8px;\n    margin-bottom: 2px;\n  }\n  .scene .wheel-wrap {\n    width: min(360px, 88vw);\n    order: 0;\n    flex-basis: 100%;\n    display: flex;\n    justify-content: center;\n  }\n  .bench-wagon {\n    width: 124px;\n    margin-bottom: 0;\n    margin-top: 4px;\n    order: 1;\n  }\n  .runner-wrap {\n    width: 92px;\n    margin-bottom: 0;\n    margin-top: 4px;\n    order: 2;\n  }\n  .runner { width: 92px; height: 96px; }\n  .runner img { width: 92px; }\n  .wagon-covers { height: 84px; }\n  .wagon-cover { width: 34px; height: 78px; }\n  .wagon-wheels { width: 86px; }\n  .wagon-wheel { width: 18px; height: 18px; }\n  .wagon-wheel::after { margin-top: 4px; }\n}\n\n/* =====================================================\n   BENCH OVERLAY — expanded shelf + vault\n   ===================================================== */\n.visually-hidden {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  padding: 0;\n  margin: -1px;\n  overflow: hidden;\n  clip: rect(0, 0, 0, 0);\n  white-space: nowrap;\n  border: 0;\n}\n\n.bench-overlay {\n  position: fixed;\n  inset: 0;\n  background: rgba(232,220,196,0.88);\n  backdrop-filter: blur(3px);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity .35s ease;\n  z-index: 50;\n}\n.bench-overlay.open {\n  opacity: 1;\n  pointer-events: auto;\n}\n\n.bench-card {\n  background: var(--bg-card);\n  border: 1.5px solid var(--line);\n  border-radius: var(--radius);\n  box-shadow: var(--shadow-hover);\n  max-width: 720px;\n  width: 100%;\n  max-height: 90vh;\n  overflow-y: auto;\n  padding: 28px 30px 32px;\n  transform: translateY(16px) scale(0.98);\n  transition: transform .35s ease;\n  position: relative;\n}\n.bench-overlay.open .bench-card {\n  transform: translateY(0) scale(1);\n}\n\n.bench-card-close {\n  position: absolute;\n  top: 14px;\n  right: 18px;\n  width: 32px;\n  height: 32px;\n  border-radius: 50%;\n  border: 1.5px solid var(--line);\n  background: var(--bg-card-hi);\n  color: var(--walnut-soft);\n  font-size: 20px;\n  line-height: 1;\n  cursor: pointer;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n}\n.bench-card-close:hover,\n.bench-card-close:focus-visible {\n  color: var(--terracotta);\n  border-color: var(--terracotta);\n  outline: none;\n}\n\n.bench-grid {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 28px;\n}\n\n.bench-section-head {\n  display: flex;\n  align-items: baseline;\n  justify-content: space-between;\n  margin-bottom: 14px;\n}\n.bench-section-head h4 {\n  font-family: var(--font-display);\n  font-size: 18px;\n  font-weight: 600;\n  margin: 0;\n}\n.bench-count {\n  font-size: 12px;\n  color: var(--walnut-soft);\n}\n\n.bench-cover-row {\n  display: flex;\n  align-items: flex-end;\n  gap: 12px;\n  padding: 6px 4px 14px;\n  position: relative;\n}\n.bench-cover-row::after {\n  content: '';\n  position: absolute;\n  left: 4px; right: 4px; bottom: 4px;\n  height: 8px;\n  border-radius: 8px;\n  background: linear-gradient(180deg, #8a5c40, #5f3d29);\n  box-shadow: 0 6px 14px rgba(75,53,39,0.18);\n  z-index: 0;\n}\n.bench-cover {\n  position: relative;\n  z-index: 1;\n  width: 56px;\n  height: 84px;\n  border-radius: 5px;\n  overflow: hidden;\n  box-shadow: 0 8px 18px rgba(75,53,39,0.22), 0 0 0 1px rgba(255,255,255,0.5) inset;\n  flex-shrink: 0;\n  transition: transform .16s ease;\n  display: block;\n}\n.bench-cover img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  display: block;\n  filter: sepia(0.16) saturate(0.92) brightness(0.98) contrast(0.97);\n}\n.bench-cover-placeholder {\n  width: 100%;\n  height: 100%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: var(--bg-card-hi);\n  border: 1px dashed var(--line);\n  font-size: 10px;\n  font-weight: 800;\n  text-transform: uppercase;\n  letter-spacing: 0.16em;\n  color: var(--walnut-soft);\n}\n.bench-cover:hover { transform: translateY(-4px); }\n.bench-cover.tilt-l { transform: rotate(-3deg); }\n.bench-cover.tilt-r { transform: rotate(3deg); }\n.bench-cover.lift { margin-bottom: 6px; }\n\n.bench-shelf-divider {\n  height: 1px;\n  margin: 8px 0 12px;\n  background: repeating-linear-gradient(90deg, rgba(101,65,45,0.18) 0 4px, transparent 4px 8px);\n}\n\n.bench-section-foot {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  font-size: 12px;\n  color: var(--walnut-soft);\n}\n.bench-tag { color: var(--sage-deep); }\n.bench-empty {\n  color: var(--walnut-soft);\n  font-size: 14px;\n  margin: 8px 0;\n}\n\n.bench-clip-stack {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n.bench-clip {\n  display: flex;\n  gap: 10px;\n  align-items: flex-start;\n  padding: 10px;\n  border-radius: 12px;\n  background: rgba(255,255,255,0.45);\n  border: 1px solid rgba(122,141,119,0.16);\n  position: relative;\n  transition: transform .14s ease, background .14s ease;\n  text-decoration: none;\n  color: inherit;\n}\n.bench-clip:hover {\n  transform: translateX(2px);\n  background: rgba(255,255,255,0.62);\n}\n.bench-clip-static {\n  cursor: default;\n}\n.bench-clip-static:hover {\n  transform: none;\n  background: rgba(255,255,255,0.45);\n}\n.bench-clip-pin {\n  width: 6px;\n  height: 6px;\n  border-radius: 999px;\n  background: var(--gold);\n  margin-top: 6px;\n  flex-shrink: 0;\n  box-shadow: 0 0 0 3px rgba(183,138,69,0.14);\n  display: block;\n}\n.bench-clip-body {\n  min-width: 0;\n  flex: 1;\n}\n.bench-clip-title {\n  font-family: var(--font-display);\n  font-size: 14px;\n  margin: 0 0 2px;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  display: block;\n}\n.bench-clip-meta {\n  font-size: 12px;\n  color: var(--walnut-soft);\n  display: flex;\n  gap: 6px;\n  align-items: center;\n}\n.bench-clip-source { color: var(--terracotta); font-weight: 700; }\n.bench-clip-note {\n  font-size: 12px;\n  color: var(--walnut-soft);\n  margin: 3px\n\n/* …truncated (37986 chars total; 16000 shown)… */"
+      "content": "@import \"tailwindcss\";\r\n\r\n:root {\r\n  --bg:           #E8DCC4;\r\n  --bg-card:      #F4ECD8;\r\n  --bg-card-hi:   #FAF3E0;\r\n  --paper:        #FAF3E0;\r\n  --sage:         #8FA876;\r\n  --sage-deep:    #6E8A57;\r\n  --terracotta:   #C97B5C;\r\n  --terracotta-d: #A55E42;\r\n  --dusk:         #4F6D7A;\r\n  --gold:         #D4A85A;\r\n  --walnut:       #3E2C20;\r\n  --walnut-soft:  #5C4536;\r\n  --line:         #B8A584;\r\n\r\n  --font-display: var(--font-fraunces), Georgia, serif;\r\n  --font-body:    var(--font-nunito), system-ui, sans-serif;\r\n  --font-serif:   var(--font-aleo), Georgia, serif;\r\n\r\n  --radius:       14px;\r\n  --shadow:       0 2px 0 rgba(62,44,32,.08), 0 8px 24px rgba(62,44,32,.10);\r\n  --shadow-hover: 0 2px 0 rgba(62,44,32,.08), 0 14px 30px rgba(62,44,32,.14);\r\n}\r\n\r\n* { box-sizing: border-box; }\r\nhtml, body { margin: 0; padding: 0; }\r\n\r\nbody {\r\n  font-family: var(--font-body);\r\n  color: var(--walnut);\r\n  background: var(--bg);\r\n  background-image:\r\n    url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.31  0 0 0 0 0.22  0 0 0 0 0.13  0 0 0 0.05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\");\r\n  background-size: 240px 240px;\r\n  line-height: 1.55;\r\n  -webkit-font-smoothing: antialiased;\r\n}\r\n\r\na { color: var(--terracotta-d); text-decoration: none; border-bottom: 1px dotted var(--terracotta); }\r\na:hover { color: var(--terracotta); border-bottom-color: var(--terracotta); }\r\n\r\n.wrap { max-width: 1040px; margin: 0 auto; padding: 0 28px; }\r\n\r\n.top {\r\n  padding: 22px 0;\r\n  display: flex;\r\n  align-items: center;\r\n  justify-content: space-between;\r\n  font-weight: 600;\r\n}\r\n.brand {\r\n  font-family: var(--font-display);\r\n  font-weight: 800;\r\n  font-size: 22px;\r\n  color: var(--walnut);\r\n  letter-spacing: -0.01em;\r\n  border: none;\r\n}\r\n.brand .dot { color: var(--terracotta); }\r\n.top nav a {\r\n  margin-left: 22px;\r\n  color: var(--walnut-soft);\r\n  border: none;\r\n  font-size: 15px;\r\n}\r\n.top nav a:hover { color: var(--terracotta); }\r\n.top nav .pill {\r\n  margin-left: 18px;\r\n  padding: 5px 12px;\r\n  font-size: 11px;\r\n}\r\n.top nav .pill:hover { color: var(--walnut-soft); border-color: var(--terracotta); }\r\n\r\n.hero {\r\n  padding: 18px 0 8px;\r\n  text-align: center;\r\n  position: relative;\r\n}\r\n.eyebrow {\r\n  font-size: 12px;\r\n  letter-spacing: 0.22em;\r\n  text-transform: uppercase;\r\n  color: var(--dusk);\r\n  font-weight: 800;\r\n  margin-bottom: 14px;\r\n}\r\n.hero h1 {\r\n  font-family: var(--font-display);\r\n  font-weight: 800;\r\n  font-size: clamp(34px, 5.4vw, 52px);\r\n  line-height: 1.05;\r\n  letter-spacing: -0.02em;\r\n  margin: 0 0 10px;\r\n  color: var(--walnut);\r\n}\r\n.hero h1 em {\r\n  font-style: italic;\r\n  color: var(--terracotta);\r\n  font-weight: 600;\r\n}\r\n.hero .lede {\r\n  font-size: clamp(15px, 1.6vw, 17px);\r\n  max-width: 520px;\r\n  margin: 0 auto 22px;\r\n  color: var(--walnut-soft);\r\n}\r\n\r\n.wheel-wrap {\r\n  position: relative;\r\n  width: min(560px, 92vw);\r\n  aspect-ratio: 1 / 1;\r\n  margin: 6px auto 18px;\r\n  filter: drop-shadow(0 1px 0 rgba(62,44,32,.05)) drop-shadow(0 12px 24px rgba(62,44,32,.10));\r\n}\r\n.wheel-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }\r\n\r\n.point {\r\n  cursor: pointer;\r\n  transition: transform .18s ease;\r\n  transform-box: fill-box;\r\n  transform-origin: center;\r\n}\r\n.point:hover, .point:focus-visible { transform: scale(1.10); outline: none; }\r\n.point.locked { transform: scale(1.10); }\r\n.point .point-tile {\r\n  fill: #FBF4DF;\r\n  stroke: #8B6F47;\r\n  stroke-width: 1.6;\r\n  transition: fill .18s ease, stroke .18s ease;\r\n}\r\n.point:hover .point-tile, .point:focus-visible .point-tile, .point.locked .point-tile {\r\n  fill: #FAF3E0;\r\n  stroke: #C97B5C;\r\n}\r\n.point .point-icon { color: var(--terracotta); }\r\n.point .point-label {\r\n  font-family: var(--font-display);\r\n  font-style: italic;\r\n  font-size: 12px;\r\n  font-weight: 600;\r\n  fill: var(--walnut);\r\n  text-anchor: middle;\r\n  pointer-events: none;\r\n}\r\n.point .point-status {\r\n  font-size: 6px;\r\n  font-weight: 800;\r\n  letter-spacing: 1.2px;\r\n  text-transform: uppercase;\r\n  text-anchor: middle;\r\n  pointer-events: none;\r\n}\r\n.point .point-status.live { fill: var(--sage-deep); }\r\n.point .point-status.wip  { fill: var(--terracotta-d); }\r\n.point .point-status.local { fill: var(--dusk); }\r\n\r\n.motif {\r\n  stroke: #8B6F47;\r\n  stroke-width: 1.1;\r\n  stroke-linecap: round;\r\n  stroke-linejoin: round;\r\n  fill: none;\r\n}\r\n.motif-fill { fill: #8FA876; stroke: #6E8A57; stroke-width: 1; }\r\n\r\n.vine {\r\n  stroke: #8B6F47;\r\n  stroke-width: 1.2;\r\n  stroke-linecap: round;\r\n  fill: none;\r\n}\r\n.vine-leaf {\r\n  fill: #8FA876;\r\n  stroke: #6E8A57;\r\n  stroke-width: 0.8;\r\n}\r\n\r\n.wheel-title {\r\n  font-family: var(--font-display);\r\n  font-style: italic;\r\n  font-weight: 600;\r\n  font-size: 13px;\r\n  fill: var(--walnut-soft);\r\n  text-anchor: middle;\r\n  letter-spacing: 0.02em;\r\n}\r\n\r\n.scene {\r\n  display: flex;\r\n  align-items: flex-end;\r\n  justify-content: center;\r\n  gap: 10px;\r\n  margin: 6px auto 18px;\r\n  max-width: 880px;\r\n  position: relative;\r\n}\r\n.scene .wheel-wrap {\r\n  flex: 0 0 auto;\r\n  width: min(440px, 70vw);\r\n  align-self: center;\r\n  order: 2;\r\n}\r\n.bench-wagon {\r\n  flex: 0 0 auto;\r\n  width: 156px;\r\n  display: flex;\r\n  flex-direction: column;\r\n  align-items: center;\r\n  justify-content: flex-end;\r\n  margin-bottom: 76px;\r\n  cursor: pointer;\r\n  transition: transform .25s ease;\r\n  position: relative;\r\n  order: 1;\r\n  background: none;\r\n  border: none;\r\n  padding: 0;\r\n  font: inherit;\r\n  color: inherit;\r\n}\r\n.bench-wagon:hover { transform: translateY(-4px); }\r\n.bench-wagon:focus-visible {\r\n  outline: 2px solid var(--terracotta);\r\n  outline-offset: 4px;\r\n  border-radius: 8px;\r\n}\r\n.portrait-tile {\r\n  flex: 0 0 auto;\r\n  width: 148px;\r\n  display: flex;\r\n  flex-direction: column;\r\n  align-items: center;\r\n  justify-content: flex-end;\r\n  margin-bottom: 88px;\r\n  text-decoration: none;\r\n  color: var(--walnut-soft);\r\n  transition: transform .25s ease, color .2s ease;\r\n  order: 3;\r\n}\r\n.portrait-tile:hover, .portrait-tile:focus-visible {\r\n  transform: translateY(-4px);\r\n  color: var(--cinnabar);\r\n  outline: none;\r\n}\r\n.portrait-tile-thumb {\r\n  width: 132px;\r\n  height: 96px;\r\n  border-radius: 8px;\r\n  border: 2px solid #8B6914;\r\n  background: #F2E8CF;\r\n  position: relative;\r\n  overflow: hidden;\r\n  box-shadow:\r\n    inset 0 0 0 2px rgba(139,105,20,.15),\r\n    0 4px 0 rgba(43,33,24,.12),\r\n    0 10px 22px rgba(43,33,24,.18);\r\n  transition: box-shadow .3s ease, border-color .25s ease;\r\n}\r\n.portrait-tile:hover .portrait-tile-thumb,\r\n.portrait-tile:focus-visible .portrait-tile-thumb {\r\n  border-color: var(--cinnabar);\r\n  box-shadow:\r\n    inset 0 0 0 2px rgba(168,56,45,.18),\r\n    0 4px 0 rgba(43,33,24,.12),\r\n    0 20px 38px rgba(43,33,24,.24);\r\n}\r\n.portrait-tile-thumb::before {\r\n  content: '';\r\n  position: absolute;\r\n  top: 10px;\r\n  right: 10px;\r\n  width: 5px;\r\n  height: 30px;\r\n  border-radius: 2px;\r\n  background: linear-gradient(180deg, #D4A85A 0%, #A8382D 100%);\r\n  opacity: 0.95;\r\n  z-index: 2;\r\n}\r\n.portrait-tile-thumb::after {\r\n  content: '';\r\n  position: absolute;\r\n  inset: 0;\r\n  pointer-events: none;\r\n  background:\r\n    radial-gradient(circle at 6px 6px, #B08D3E 0, #8B6914 2px, transparent 3px),\r\n    radial-gradient(circle at calc(100% - 6px) 6px, #B08D3E 0, #8B6914 2px, transparent 3px),\r\n    radial-gradient(circle at 6px calc(100% - 6px), #B08D3E 0, #8B6914 2px, transparent 3px),\r\n    radial-gradient(circle at calc(100% - 6px) calc(100% - 6px), #B08D3E 0, #8B6914 2px, transparent 3px);\r\n  opacity: 0.7;\r\n}\r\n.portrait-tile-thumb svg {\r\n  position: absolute;\r\n  inset: 0;\r\n  width: 100%;\r\n  height: 100%;\r\n}\r\n.portrait-tile-text {\r\n  display: flex;\r\n  flex-direction: column;\r\n  align-items: center;\r\n  margin-top: 10px;\r\n}\r\n.portrait-tile-label {\r\n  font-family: var(--font-display);\r\n  font-weight: 600;\r\n  font-size: 15px;\r\n  font-style: italic;\r\n  color: var(--walnut);\r\n  letter-spacing: 0.02em;\r\n}\r\n.portrait-tile-sub {\r\n  font-size: 11px;\r\n  color: var(--walnut-soft);\r\n  opacity: 0.85;\r\n  margin-top: -2px;\r\n}\r\n\r\n.runner-wrap {\r\n  flex: 0 0 auto;\r\n  width: 132px;\r\n  display: flex;\r\n  align-items: flex-end;\r\n  justify-content: center;\r\n  margin-bottom: 106px;\r\n  order: 4;\r\n}\r\n.runner {\r\n  position: relative;\r\n  width: 132px;\r\n  height: 140px;\r\n  cursor: pointer;\r\n}\r\n.runner.paused img,\r\n.runner.paused::before {\r\n  animation-play-state: paused !important;\r\n}\r\n.runner img {\r\n  position: absolute;\r\n  bottom: 0;\r\n  left: 50%;\r\n  width: 132px;\r\n  height: auto;\r\n  transform: translateX(-50%);\r\n  image-rendering: pixelated;\r\n  image-rendering: crisp-edges;\r\n  opacity: 0;\r\n}\r\n@keyframes runner-cycle {\r\n  0%,       12.5% { opacity: 1; }\r\n  12.5001%, 100%  { opacity: 0; }\r\n}\r\n.runner img.f0 { animation: runner-cycle 960ms steps(1, end) infinite       0ms; }\r\n.runner img.f1 { animation: runner-cycle 960ms steps(1, end) infinite    -120ms; }\r\n.runner img.f2 { animation: runner-cycle 960ms steps(1, end) infinite    -240ms; }\r\n.runner img.f3 { animation: runner-cycle 960ms steps(1, end) infinite    -360ms; }\r\n.runner img.f4 { animation: runner-cycle 960ms steps(1, end) infinite    -480ms; }\r\n.runner img.f5 { animation: runner-cycle 960ms steps(1, end) infinite    -600ms; }\r\n.runner img.f6 { animation: runner-cycle 960ms steps(1, end) infinite    -720ms; }\r\n.runner img.f7 { animation: runner-cycle 960ms steps(1, end) infinite    -840ms; }\r\n.runner::before {\r\n  content: \"\";\r\n  position: absolute;\r\n  bottom: 4px;\r\n  left: 50%;\r\n  width: 64px; height: 6px;\r\n  transform: translateX(-50%);\r\n  background: radial-gradient(closest-side, rgba(62,44,32,.22), rgba(62,44,32,0));\r\n  animation: runner-shadow 960ms ease-in-out infinite;\r\n}\r\n@keyframes runner-shadow {\r\n  0%, 100% { transform: translateX(-50%) scaleX(0.85); opacity: .55; }\r\n  50%      { transform: translateX(-50%) scaleX(1.00); opacity: .85; }\r\n}\r\n\r\n@media (prefers-reduced-motion: reduce) {\r\n  .runner img, .runner::before { animation: none; }\r\n  .runner img.f0 { opacity: 1; }\r\n  .bench-wagon, .bench-wagon .wagon-cover, .bench-cover,\r\n  .bench-overlay, .bench-card, .bench-clip {\r\n    transition: none;\r\n  }\r\n  .bench-wagon:hover, .bench-wagon:hover .wagon-cover { transform: none; }\r\n}\r\n\r\n/* =====================================================\r\n   BOOK WAGON — the bench as a small cart beside the wheel\r\n   ===================================================== */\r\n.wagon-body {\r\n  width: 100%;\r\n  background: linear-gradient(180deg, #D7C3A6, #CBB596);\r\n  border: 2px solid #9A7D5C;\r\n  border-radius: 12px 12px 8px 8px;\r\n  padding: 12px 10px 10px;\r\n  box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.25);\r\n  position: relative;\r\n}\r\n.wagon-body::before {\r\n  content: '';\r\n  position: absolute;\r\n  left: 6px; right: 6px; top: 4px;\r\n  height: 3px;\r\n  border-radius: 2px;\r\n  background: rgba(255,255,255,0.25);\r\n}\r\n\r\n.wagon-covers {\r\n  display: flex;\r\n  align-items: flex-end;\r\n  justify-content: center;\r\n  gap: 5px;\r\n  height: 104px;\r\n  position: relative;\r\n  margin-bottom: 6px;\r\n}\r\n.wagon-cover {\r\n  width: 42px;\r\n  height: 96px;\r\n  border-radius: 4px;\r\n  overflow: hidden;\r\n  box-shadow: 0 6px 14px rgba(75,53,39,0.22), 0 0 0 1px rgba(255,255,255,0.4) inset;\r\n  flex-shrink: 0;\r\n  transition: transform .18s ease;\r\n}\r\n.wagon-cover img { width: 100%; height: 100%; object-fit: cover; filter: sepia(0.14) saturate(0.92); display: block; }\r\n.wagon-cover .cover-placeholder {\r\n  width: 100%; height: 100%;\r\n  background: var(--bg-card-hi);\r\n  border: 1px dashed var(--line);\r\n}\r\n.bench-wagon:hover .wagon-cover { transform: translateY(-3px); }\r\n.wagon-cover.tilt-0 { transform: rotate(-5deg) translateY(6px); }\r\n.wagon-cover.tilt-1 { transform: rotate(0deg) translateY(0); }\r\n.wagon-cover.tilt-2 { transform: rotate(4deg) translateY(5px); }\r\n.bench-wagon:hover .wagon-cover.tilt-0 { transform: rotate(-5deg) translateY(-2px); }\r\n.bench-wagon:hover .wagon-cover.tilt-1 { transform: rotate(0deg) translateY(-6px); }\r\n.bench-wagon:hover .wagon-cover.tilt-2 { transform: rotate(4deg) translateY(-3px); }\r\n\r\n.wagon-label {\r\n  text-align: center;\r\n  font-family: var(--font-display);\r\n  font-size: 12px;\r\n  font-weight: 600;\r\n  color: var(--walnut);\r\n  line-height: 1.2;\r\n  display: block;\r\n}\r\n.wagon-sublabel {\r\n  display: block;\r\n  font-size: 10px;\r\n  font-family: var(--font-body);\r\n  color: var(--walnut-soft);\r\n  font-weight: 600;\r\n  letter-spacing: 0.04em;\r\n}\r\n\r\n.wagon-wheels {\r\n  display: flex;\r\n  justify-content: space-between;\r\n  width: 108px;\r\n  margin-top: -8px;\r\n  position: relative;\r\n  z-index: 2;\r\n}\r\n.wagon-wheel {\r\n  width: 22px;\r\n  height: 22px;\r\n  border-radius: 50%;\r\n  background: #6B5039;\r\n  border: 2px solid #4E3A29;\r\n  box-shadow: 0 2px 4px rgba(0,0,0,.15);\r\n  display: block;\r\n}\r\n.wagon-wheel::after {\r\n  content: '';\r\n  display: block;\r\n  width: 5px; height: 5px;\r\n  border-radius: 50%;\r\n  background: #A68B6A;\r\n  margin: 6px auto 0;\r\n}\r\n\r\n@media (max-width: 640px) {\r\n  .scene {\r\n    flex-wrap: wrap;\r\n    justify-content: center;\r\n    gap: 8px;\r\n    margin-bottom: 2px;\r\n  }\r\n  .scene .wheel-wrap {\r\n    width: min(360px, 88vw);\r\n    order: 0;\r\n    flex-basis: 100%;\r\n    display: flex;\r\n    justify-content: center;\r\n  }\r\n  .bench-wagon {\r\n    width: 124px;\r\n    margin-bottom: 0;\r\n    margin-top: 4px;\r\n    order: 1;\r\n  }\r\n  .runner-wrap {\r\n    width: 92px;\r\n    margin-bottom: 0;\r\n    margin-top: 4px;\r\n    order: 2;\r\n  }\r\n  .runner { width: 92px; height: 96px; }\r\n  .runner img { width: 92px; }\r\n  .portrait-tile {\r\n    order: 0;\r\n    flex-basis: 100%;\r\n    width: auto;\r\n    flex-direction: row;\r\n    justify-content: center;\r\n    gap: 14px;\r\n    margin-bottom: 0;\r\n    margin-top: 2px;\r\n  }\r\n  .portrait-tile-thumb { width: 108px; height: 74px; }\r\n  .portrait-tile-sub { display: none; }\r\n  .wagon-covers { height: 84px; }\r\n  .wagon-cover { width: 34px; height: 78px; }\r\n  .wagon-wheels { width: 86px; }\r\n  .wagon-wheel { width: 18px; height: 18px; }\r\n  .wagon-wheel::after { margin-top: 4px; }\r\n}\r\n\r\n/* =====================================================\r\n   BENCH OVERLAY — expanded shelf + vault\r\n   ===================================================== */\r\n.visually-hidden {\r\n  position: absolute;\r\n  width: 1px;\r\n  height: 1px;\r\n  padding: 0;\r\n  margin: -1px;\r\n  overflow: hidden;\r\n  clip: rect(0, 0, 0, 0);\r\n  white-space: nowrap;\r\n  border: 0;\r\n}\r\n\r\n.bench-overlay {\r\n  position: fixed;\r\n  inset: 0;\r\n  background: rgba(232,220,196,0.88);\r\n  backdrop-filter: blur(3px);\r\n  display: flex;\r\n  align-items: center;\r\n  justify-content: center;\r\n  padding: 24px;\r\n  opacity: 0;\r\n  pointer-events: none;\r\n  transition: opacity .35s ease;\r\n  z-index: 50;\r\n}\r\n.bench-overlay.open {\r\n  opacity: 1;\r\n  pointer-events: auto;\r\n}\r\n\r\n.bench-card {\r\n  background: var(--bg-card);\r\n  border: 1.5px solid var(--line);\r\n  border-radius: var(--radius);\r\n  box-shadow: var(--shadow-hover);\r\n  max-width: 720px;\r\n  width: 100%;\r\n  max-height: 90vh;\r\n  overflow-y: auto;\r\n  padding: 28px 30px 32px;\r\n  transform: translateY(16px) scale(0.98);\r\n  transition: transform .35s ease;\r\n  position: relative;\r\n}\r\n.bench-overlay.open .bench-card {\r\n  transform: translateY(0) scale(1);\r\n}\r\n\r\n.bench-card-close {\r\n  position: absolute;\r\n  top: 14px;\r\n  right: 18px;\r\n  width: 32px;\r\n  height: 32px;\r\n  border-radius: 50%;\r\n  border: 1.5px solid var(--line);\r\n  background: var(--bg-card-hi);\r\n  color: var(--walnut-soft);\r\n  font-size: 20px;\r\n  line-height: 1;\r\n  cursor: pointer;\r\n  display: flex;\r\n  align-items: center;\r\n  justify-content: center;\r\n}\r\n.bench-card-close:hover,\r\n.bench-card-close:focus-visible {\r\n  color: var(--terracotta);\r\n  border-color: var(--terracotta);\r\n  outline: none;\r\n}\r\n\r\n.bench-grid {\r\n  display: grid;\r\n  grid-template-columns: 1fr 1fr;\r\n  gap: 28px;\r\n}\r\n\r\n.bench-section-head {\r\n  display: flex;\r\n  align-items: baseline;\r\n  justify-content: space-between;\r\n  margin-bottom: 14px;\r\n}\r\n.bench-section-head h4 {\r\n  font-family: var(--font-display);\r\n\n/* …truncated (71395 chars total; 16000 shown)… */"
     },
     {
       "path": "components/Wheel.tsx",
-      "content": "\"use client\";\n\nimport { ToolKey } from \"@/lib/tools\";\n\ninterface WheelProps {\n  lockedKey: ToolKey | null;\n  onHover: (key: ToolKey) => void;\n  onFocus: (key: ToolKey) => void;\n  onClick: (key: ToolKey) => void;\n  onLeave: () => void;\n}\n\ninterface PointConfig {\n  key: ToolKey;\n  label: string;\n  cx: number;\n  cy: number;\n  title: string;\n}\n\nconst POINTS: PointConfig[] = [\n  { key: \"epub\", label: \"EPUB\", cx: 100, cy: 42, title: \"EPUB Converter — open the panel\" },\n  { key: \"vn\", label: \"VN\", cx: 158, cy: 100, title: \"VN Finder — open the panel\" },\n  { key: \"sw\", label: \"SW\", cx: 100, cy: 158, title: \"Summoners War Parser — open the panel\" },\n  { key: \"words\", label: \"Words\", cx: 42, cy: 100, title: \"Name of the Words — open the panel\" },\n];\n\nfunction ToolPoint({\n  cfg,\n  locked,\n  onHover,\n  onFocus,\n  onClick,\n}: {\n  cfg: PointConfig;\n  locked: boolean;\n  onHover: (key: ToolKey) => void;\n  onFocus: (key: ToolKey) => void;\n  onClick: (key: ToolKey) => void;\n}) {\n  const { key, label, cx, cy, title } = cfg;\n  return (\n    <a\n      className={`point ${locked ? \"locked\" : \"\"}`}\n      href=\"#detail\"\n      data-tool={key}\n      onMouseEnter={() => onHover(key)}\n      onFocus={() => onFocus(key)}\n      onClick={(e) => {\n        e.preventDefault();\n        onClick(key);\n      }}\n    >\n      <title>{title}</title>\n      <circle className=\"point-tile\" cx={cx} cy={cy} r={20} />\n      {key === \"epub\" && (\n        <svg\n          className=\"point-icon\"\n          x={cx - 16}\n          y={cy - 16}\n          width={32}\n          height={32}\n          viewBox=\"0 0 32 32\"\n          fill=\"none\"\n          stroke=\"#C97B5C\"\n          strokeWidth={2}\n          strokeLinecap=\"round\"\n          strokeLinejoin=\"round\"\n        >\n          <path\n            d=\"M5 6 C 5 5, 6 4, 7 4 H 14 C 15 4, 16 5, 16 6 V 27 C 16 26, 15 25, 14 25 H 7 C 6 25, 5 26, 5 27 Z\"\n            fill=\"#FBF4DF\"\n          />\n          <path\n            d=\"M27 6 C 27 5, 26 4, 25 4 H 18 C 17 4, 16 5, 16 6 V 27 C 16 26, 17 25, 18 25 H 25 C 26 25, 27 26, 27 27 Z\"\n            fill=\"#EFE3CA\"\n          />\n          <path d=\"M9 9 H 12 M9 13 H 12 M20 9 H 23 M20 13 H 23\" />\n        </svg>\n      )}\n      {key === \"vn\" && (\n        <svg\n          className=\"point-icon\"\n          x={cx - 16}\n          y={cy - 16}\n          width={32}\n          height={32}\n          viewBox=\"0 0 32 32\"\n          fill=\"none\"\n          stroke=\"#C97B5C\"\n          strokeWidth={2}\n          strokeLinecap=\"round\"\n          strokeLinejoin=\"round\"\n        >\n          <circle cx={16} cy={16} r={12} fill=\"#FBF4DF\" />\n          <path\n            d=\"M16 6 L 18.5 16 L 16 26 L 13.5 16 Z\"\n            fill=\"#C97B5C\"\n            stroke=\"#A55E42\"\n          />\n          <circle cx={16} cy={16} r={1.6} fill=\"#3E2C20\" />\n        </svg>\n      )}\n      {key === \"sw\" && (\n        <svg\n          className=\"point-icon\"\n          x={cx - 16}\n          y={cy - 16}\n          width={32}\n          height={32}\n          viewBox=\"0 0 32 32\"\n          fill=\"none\"\n          stroke=\"#C97B5C\"\n          strokeWidth={2}\n          strokeLinecap=\"round\"\n          strokeLinejoin=\"round\"\n        >\n          <circle cx={16} cy={16} r={11} fill=\"#FBF4DF\" />\n          <circle cx={16} cy={16} r={7} strokeDasharray=\"2 2\" />\n          <path\n            d=\"M16 5 L 17.5 14.5 L 27 16 L 17.5 17.5 L 16 27 L 14.5 17.5 L 5 16 L 14.5 14.5 Z\"\n            fill=\"#4F6D7A\"\n            stroke=\"#3B5563\"\n          />\n        </svg>\n      )}\n      {key === \"words\" && (\n        <svg\n          className=\"point-icon\"\n          x={cx - 16}\n          y={cy - 16}\n          width={32}\n          height={32}\n          viewBox=\"0 0 32 32\"\n          fill=\"none\"\n          stroke=\"#C97B5C\"\n          strokeWidth={2}\n          strokeLinecap=\"round\"\n          strokeLinejoin=\"round\"\n        >\n          <path\n            d=\"M16 14 C 10 14, 7 10, 7 5 C 12 5, 16 9, 16 14 Z\"\n            fill=\"#8FA876\"\n            stroke=\"#6E8A57\"\n          />\n          <path\n            d=\"M16 14 C 22 14, 25 10, 25 5 C 20 5, 16 9, 16 14 Z\"\n            fill=\"#8FA876\"\n            stroke=\"#6E8A57\"\n          />\n          <path d=\"M16 27 V 14\" />\n          <path d=\"M11 27 H 21\" />\n        </svg>\n      )}\n      {key === \"words\" && (\n        <g className=\"wind-leaves\" transform={`translate(${cx} ${cy})`}>\n          <path\n            className=\"leaf\"\n            d=\"M -2 -2 C -6 -6, -4 -10, 0 -10 C 4 -10, 6 -6, 2 -2 C 0 0, -1 -1, -2 -2 Z\"\n            fill=\"#8FA876\"\n            stroke=\"#6E8A57\"\n            strokeWidth={0.6}\n          />\n          <path\n            className=\"leaf\"\n            d=\"M 2 2 C -2 -2, 0 -6, 4 -6 C 8 -6, 10 -2, 6 2 C 4 4, 3 3, 2 2 Z\"\n            fill=\"#A3C08A\"\n            stroke=\"#6E8A57\"\n            strokeWidth={0.6}\n          />\n          <path\n            className=\"leaf\"\n            d=\"M -4 4 C -8 0, -6 -4, -2 -4 C 2 -4, 4 0, 0 4 C -2 6, -3 5, -4 4 Z\"\n            fill=\"#8FA876\"\n            stroke=\"#6E8A57\"\n            strokeWidth={0.6}\n          />\n        </g>\n      )}\n      <text className=\"point-label\" x={cx} y={cy + 34} dy={0}>\n        {label}\n      </text>\n    </a>\n  );\n}\n\nexport default function Wheel({\n  lockedKey,\n  onHover,\n  onFocus,\n  onClick,\n  onLeave,\n}: WheelProps) {\n  return (\n    <div className=\"wheel-wrap\" id=\"wheel-wrap\" onMouseLeave={onLeave}>\n      <svg\n        className=\"wheel-svg\"\n        viewBox=\"0 0 220 240\"\n        fill=\"none\"\n        role=\"img\"\n        aria-label=\"Workshop compass\"\n      >\n        <text className=\"wheel-title\" x={110} y={18}>\n          ~ the workshop&apos;s compass ~\n        </text>\n\n        <g className=\"vine\">\n          <path d=\"M 22 92 C 12 100, 8 110, 12 122 C 16 132, 26 134, 34 128\" />\n          <path d=\"M 198 92 C 208 100, 212 110, 208 122 C 204 132, 194 134, 186 128\" />\n          <path d=\"M 28 138 C 18 146, 14 156, 18 168 C 22 178, 32 180, 40 174\" />\n          <path d=\"M 192 138 C 202 146, 206 156, 202 168 C 198 178, 188 180, 180 174\" />\n        </g>\n\n        <g className=\"vine-leaf\">\n          <path d=\"M 14 116 C 8 112, 6 118, 10 122 C 14 126, 18 122, 14 116 Z\" />\n          <path d=\"M 26 130 C 32 128, 34 134, 30 138 C 26 142, 22 138, 26 130 Z\" />\n          <path d=\"M 206 116 C 212 112, 214 118, 210 122 C 206 126, 202 122, 206 116 Z\" />\n          <path d=\"M 194 130 C 188 128, 186 134, 190 138 C 194 142, 198 138, 194 130 Z\" />\n          <path d=\"M 20 162 C 14 158, 12 164, 16 168 C 20 172, 24 168, 20 162 Z\" />\n          <path d=\"M 32 176 C 38 174, 40 180, 36 184 C 32 188, 28 184, 32 176 Z\" />\n          <path d=\"M 200 162 C 206 158, 208 164, 204 168 C 200 172, 196 168, 200 162 Z\" />\n          <path d=\"M 188 176 C 182 174, 180 180, 184 184 C 188 188, 192 184, 188 176 Z\" />\n        </g>\n\n        <g transform=\"translate(10 30)\">\n          <circle cx=\"100\" cy=\"100\" r=\"92\" stroke=\"#8B6F47\" strokeWidth={1.4} />\n          <circle\n            cx=\"100\"\n            cy=\"100\"\n            r=\"80\"\n            stroke=\"#A88758\"\n            strokeWidth={0.7}\n            strokeDasharray=\"1.5 3\"\n          />\n\n          <path\n            d=\"M100 8 V 18 M100 182 V 192 M8 100 H 18 M182 100 H 192\"\n            stroke=\"#8B6F47\"\n            strokeWidth={1.4}\n            strokeLinecap=\"round\"\n          />\n          <path\n            d=\"M138.6 61.4 L 144.1 55.9 M61.4 138.6 L 55.9 144.1 M138.6 138.6 L 144.1 144.1 M61.4 61.4 L 55.9 55.9\"\n            stroke=\"#A88758\"\n            strokeWidth={0.9}\n            strokeLinecap=\"round\"\n          />\n\n          <g className=\"motif\" transform=\"translate(156 44)\">\n            <path\n              d=\"M 0 -6 A 6 6 0 1 0 0 6 A 4 4 0 1 1 0 -6 Z\"\n              fill=\"#FAF3E0\"\n            />\n          </g>\n          <g transform=\"translate(178 70)\">\n            <path\n              className=\"motif-fill\"\n              d=\"M 0 0 C -4 -2, -4 -6, 0 -8 C 4 -6, 4 -2, 0 0 Z\"\n            />\n            <path d=\"M 0 0 V -7\" stroke=\"#6E8A57\" strokeWidth={0.6} />\n          </g>\n          <g className=\"motif\" transform=\"translate(178 130)\">\n            <path\n              d=\"M -5 0 C -3 -3, -1 -3, 0 -1 C 1 -3, 3 -3, 5 0 C 3 1, 1 0, 0 1 C -1 0, -3 1, -5 0 Z\"\n              fill=\"#8B6F47\"\n            />\n            <circle cx={2.5} cy={-1.5} r={0.5} fill=\"#FBF4DF\" stroke=\"none\" />\n          </g>\n          <g transform=\"translate(156 156)\">\n            <path\n              className=\"motif-fill\"\n              d=\"M -5 0 C -5 -4, 5 -4, 5 0 Z\"\n            />\n            <path\n              d=\"M -1 0 V 4 M 1 0 V 4\"\n              stroke=\"#8B6F47\"\n              strokeWidth={0.8}\n              strokeLinecap=\"round\"\n            />\n          </g>\n          <g transform=\"translate(64 156)\">\n            <path\n              className=\"motif\"\n              d=\"M -3 0 V 4 C -3 5, 3 5, 3 0 Z\"\n              fill=\"#FBF4DF\"\n            />\n            <path\n              d=\"M -4 0 C -4 -3, 4 -3, 4 0 Z\"\n              fill=\"#8B6F47\"\n              stroke=\"#8B6F47\"\n              strokeWidth={0.6}\n            />\n          </g>\n          <g className=\"motif\" transform=\"translate(42 130)\">\n            <circle cx={-3} cy={0} r={2.5} />\n            <path d=\"M -0.5 0 H 6 M 4 0 V 2 M 5.5 0 V 1.5\" />\n          </g>\n          <g transform=\"translate(42 70)\">\n            <path\n              d=\"M 0 -6 C -2 -3, -2 -1, 0 1 C 2 -1, 2 -3, 0 -6 Z\"\n              fill=\"#C97B5C\"\n              stroke=\"#A55E42\"\n              strokeWidth={0.6}\n            />\n            <path\n              d=\"M -1.5 1 V 5 M 1.5 1 V 5 M -1.5 5 H 1.5\"\n              stroke=\"#8B6F47\"\n              strokeWidth={0.8}\n              strokeLinecap=\"round\"\n            />\n          </g>\n          <g transform=\"translate(64 44)\">\n            <circle r={3} fill=\"#D4A85A\" stroke=\"#A88758\" strokeWidth={0.6} />\n            <g stroke=\"#A88758\" strokeWidth={0.8} strokeLinecap=\"round\">\n              <path d=\"M 0 -5 V -7\" />\n              <path d=\"M 0 5 V 7\" />\n              <path d=\"M -5 0 H -7\" />\n              <path d=\"M 5 0 H 7\" />\n              <path d=\"M -3.5 -3.5 L -5 -5\" />\n              <path d=\"M 3.5 -3.5 L 5 -5\" />\n              <path d=\"M -3.5 3.5 L -5 5\" />\n              <path d=\"M 3.5 3.5 L 5 5\" />\n            </g>\n          </g>\n\n          <circle cx=\"100\" cy=\"8\" r={3} fill=\"#C97B5C\" />\n\n          <g stroke=\"#8B6F47\" strokeWidth={1} strokeLinecap=\"round\">\n            <line x1=\"100\" y1=\"100\" x2=\"100\" y2=\"42\" />\n            <line x1=\"100\" y1=\"100\" x2=\"158\" y2=\"100\" />\n            <line x1=\"100\" y1=\"100\" x2=\"100\" y2=\"158\" />\n            <line x1=\"100\" y1=\"100\" x2=\"42\" y2=\"100\" />\n          </g>\n\n          {POINTS.map((cfg) => (\n            <ToolPoint\n              key={cfg.key}\n              cfg={cfg}\n              locked={lockedKey === cfg.key}\n              onHover={onHover}\n              onFocus={onFocus}\n              onClick={onClick}\n            />\n          ))}\n\n          <g opacity={0.55}>\n            <path d=\"M100 76 L 104 100 L 100 124 L 96 100 Z\" fill=\"#8FA876\" />\n            <path d=\"M76 100 L 100 104 L 124 100 L 100 96 Z\" fill=\"#8FA876\" />\n            <circle cx=\"100\" cy=\"100\" r={3} fill=\"#4F6D7A\" />\n            <circle\n              cx=\"100\"\n              cy=\"100\"\n              r={7}\n              fill=\"none\"\n              stroke=\"#8B6F47\"\n              strokeWidth={0.6}\n            />\n            <path\n              d=\"M97 100 Q 100 96, 103 100\"\n              stroke=\"#FBF4DF\"\n              strokeWidth={0.8}\n              fill=\"none\"\n              strokeLinecap=\"round\"\n            />\n          </g>\n        </g>\n      </svg>\n    </div>\n  );\n}\n"
+      "content": "\"use client\";\n\nimport { ToolKey, getCompassTools, type CompassDirection } from \"@/lib/tools\";\n\ninterface WheelProps {\n  lockedKey: ToolKey | null;\n  onHover: (key: ToolKey) => void;\n  onFocus: (key: ToolKey) => void;\n  onClick: (key: ToolKey) => void;\n  onLeave: () => void;\n}\n\ninterface PointConfig {\n  key: ToolKey;\n  label: string;\n  cx: number;\n  cy: number;\n  direction: CompassDirection;\n  title: string;\n}\n\nconst COMPASS_POINTS: PointConfig[] = [\n  { key: \"epub\", label: \"EPUB\", cx: 100, cy: 42, direction: \"north\", title: \"EPUB Converter — open the panel\" },\n  { key: \"vn\", label: \"VN\", cx: 158, cy: 100, direction: \"east\", title: \"VN Finder — open the panel\" },\n  { key: \"sw\", label: \"SW\", cx: 100, cy: 158, direction: \"south\", title: \"Summoners War Parser — open the panel\" },\n  { key: \"words\", label: \"Words\", cx: 42, cy: 100, direction: \"west\", title: \"Name of the Words — open the panel\" },\n];\n\nconst DIRECTION_LABELS: Record<CompassDirection, string> = {\n  north: \"N\",\n  east: \"E\",\n  south: \"S\",\n  west: \"W\",\n};\n\nfunction ToolPoint({\n  cfg,\n  locked,\n  onHover,\n  onFocus,\n  onClick,\n}: {\n  cfg: PointConfig;\n  locked: boolean;\n  onHover: (key: ToolKey) => void;\n  onFocus: (key: ToolKey) => void;\n  onClick: (key: ToolKey) => void;\n}) {\n  const { key, label, cx, cy, title } = cfg;\n  return (\n    <a\n      className={`point ${locked ? \"locked\" : \"\"}`}\n      href=\"#detail\"\n      data-tool={key}\n      onMouseEnter={() => onHover(key)}\n      onFocus={() => onFocus(key)}\n      onClick={(e) => {\n        e.preventDefault();\n        onClick(key);\n      }}\n    >\n      <title>{title}</title>\n      <circle className=\"point-tile\" cx={cx} cy={cy} r={20} />\n      {key === \"epub\" && (\n        <svg\n          className=\"point-icon\"\n          x={cx - 16}\n          y={cy - 16}\n          width={32}\n          height={32}\n          viewBox=\"0 0 32 32\"\n          fill=\"none\"\n          stroke=\"#C97B5C\"\n          strokeWidth={2}\n          strokeLinecap=\"round\"\n          strokeLinejoin=\"round\"\n        >\n          <path\n            d=\"M5 6 C 5 5, 6 4, 7 4 H 14 C 15 4, 16 5, 16 6 V 27 C 16 26, 15 25, 14 25 H 7 C 6 25, 5 26, 5 27 Z\"\n            fill=\"#FBF4DF\"\n          />\n          <path\n            d=\"M27 6 C 27 5, 26 4, 25 4 H 18 C 17 4, 16 5, 16 6 V 27 C 16 26, 17 25, 18 25 H 25 C 26 25, 27 26, 27 27 Z\"\n            fill=\"#EFE3CA\"\n          />\n          <path d=\"M9 9 H 12 M9 13 H 12 M20 9 H 23 M20 13 H 23\" />\n        </svg>\n      )}\n      {key === \"vn\" && (\n        <svg\n          className=\"point-icon\"\n          x={cx - 16}\n          y={cy - 16}\n          width={32}\n          height={32}\n          viewBox=\"0 0 32 32\"\n          fill=\"none\"\n          stroke=\"#C97B5C\"\n          strokeWidth={2}\n          strokeLinecap=\"round\"\n          strokeLinejoin=\"round\"\n        >\n          <circle cx={16} cy={16} r={12} fill=\"#FBF4DF\" />\n          <path\n            d=\"M16 6 L 18.5 16 L 16 26 L 13.5 16 Z\"\n            fill=\"#C97B5C\"\n            stroke=\"#A55E42\"\n          />\n          <circle cx={16} cy={16} r={1.6} fill=\"#3E2C20\" />\n        </svg>\n      )}\n      {key === \"sw\" && (\n        <svg\n          className=\"point-icon\"\n          x={cx - 16}\n          y={cy - 16}\n          width={32}\n          height={32}\n          viewBox=\"0 0 32 32\"\n          fill=\"none\"\n          stroke=\"#C97B5C\"\n          strokeWidth={2}\n          strokeLinecap=\"round\"\n          strokeLinejoin=\"round\"\n        >\n          <circle cx={16} cy={16} r={11} fill=\"#FBF4DF\" />\n          <circle cx={16} cy={16} r={7} strokeDasharray=\"2 2\" />\n          <path\n            d=\"M16 5 L 17.5 14.5 L 27 16 L 17.5 17.5 L 16 27 L 14.5 17.5 L 5 16 L 14.5 14.5 Z\"\n            fill=\"#4F6D7A\"\n            stroke=\"#3B5563\"\n          />\n        </svg>\n      )}\n      {key === \"words\" && (\n        <svg\n          className=\"point-icon\"\n          x={cx - 16}\n          y={cy - 16}\n          width={32}\n          height={32}\n          viewBox=\"0 0 32 32\"\n          fill=\"none\"\n          stroke=\"#C97B5C\"\n          strokeWidth={2}\n          strokeLinecap=\"round\"\n          strokeLinejoin=\"round\"\n        >\n          <path\n            d=\"M16 14 C 10 14, 7 10, 7 5 C 12 5, 16 9, 16 14 Z\"\n            fill=\"#8FA876\"\n            stroke=\"#6E8A57\"\n          />\n          <path\n            d=\"M16 14 C 22 14, 25 10, 25 5 C 20 5, 16 9, 16 14 Z\"\n            fill=\"#8FA876\"\n            stroke=\"#6E8A57\"\n          />\n          <path d=\"M16 27 V 14\" />\n          <path d=\"M11 27 H 21\" />\n        </svg>\n      )}\n      {key === \"words\" && (\n        <g className=\"wind-leaves\" transform={`translate(${cx} ${cy})`}>\n          <path\n            className=\"leaf\"\n            d=\"M -2 -2 C -6 -6, -4 -10, 0 -10 C 4 -10, 6 -6, 2 -2 C 0 0, -1 -1, -2 -2 Z\"\n            fill=\"#8FA876\"\n            stroke=\"#6E8A57\"\n            strokeWidth={0.6}\n          />\n          <path\n            className=\"leaf\"\n            d=\"M 2 2 C -2 -2, 0 -6, 4 -6 C 8 -6, 10 -2, 6 2 C 4 4, 3 3, 2 2 Z\"\n            fill=\"#A3C08A\"\n            stroke=\"#6E8A57\"\n            strokeWidth={0.6}\n          />\n          <path\n            className=\"leaf\"\n            d=\"M -4 4 C -8 0, -6 -4, -2 -4 C 2 -4, 4 0, 0 4 C -2 6, -3 5, -4 4 Z\"\n            fill=\"#8FA876\"\n            stroke=\"#6E8A57\"\n            strokeWidth={0.6}\n          />\n        </g>\n      )}\n      <text className=\"point-label\" x={cx} y={cy + 34} dy={0}>\n        {label}\n      </text>\n    </a>\n  );\n}\n\nexport default function Wheel({\n  lockedKey,\n  onHover,\n  onFocus,\n  onClick,\n  onLeave,\n}: WheelProps) {\n  // Defensive: the compass is intentionally fixed at four points. If the data\n  // model drifts, render the four configured positions rather than expanding.\n  const points = COMPASS_POINTS;\n\n  return (\n    <div className=\"wheel-wrap\" id=\"wheel-wrap\" onMouseLeave={onLeave}>\n      <svg\n        className=\"wheel-svg\"\n        viewBox=\"0 0 220 240\"\n        fill=\"none\"\n        role=\"img\"\n        aria-label=\"Workshop compass\"\n      >\n        <text className=\"wheel-title\" x={110} y={18}>\n          ~ the workshop&apos;s compass ~\n        </text>\n\n        <g className=\"vine\">\n          <path d=\"M 22 92 C 12 100, 8 110, 12 122 C 16 132, 26 134, 34 128\" />\n          <path d=\"M 198 92 C 208 100, 212 110, 208 122 C 204 132, 194 134, 186 128\" />\n          <path d=\"M 28 138 C 18 146, 14 156, 18 168 C 22 178, 32 180, 40 174\" />\n          <path d=\"M 192 138 C 202 146, 206 156, 202 168 C 198 178, 188 180, 180 174\" />\n        </g>\n\n        <g className=\"vine-leaf\">\n          <path d=\"M 14 116 C 8 112, 6 118, 10 122 C 14 126, 18 122, 14 116 Z\" />\n          <path d=\"M 26 130 C 32 128, 34 134, 30 138 C 26 142, 22 138, 26 130 Z\" />\n          <path d=\"M 206 116 C 212 112, 214 118, 210 122 C 206 126, 202 122, 206 116 Z\" />\n          <path d=\"M 194 130 C 188 128, 186 134, 190 138 C 194 142, 198 138, 194 130 Z\" />\n          <path d=\"M 20 162 C 14 158, 12 164, 16 168 C 20 172, 24 168, 20 162 Z\" />\n          <path d=\"M 32 176 C 38 174, 40 180, 36 184 C 32 188, 28 184, 32 176 Z\" />\n          <path d=\"M 200 162 C 206 158, 208 164, 204 168 C 200 172, 196 168, 200 162 Z\" />\n          <path d=\"M 188 176 C 182 174, 180 180, 184 184 C 188 188, 192 184, 188 176 Z\" />\n        </g>\n\n        <g transform=\"translate(10 30)\">\n          <circle cx=\"100\" cy=\"100\" r=\"92\" stroke=\"#8B6F47\" strokeWidth={1.4} />\n          <circle\n            cx=\"100\"\n            cy=\"100\"\n            r=\"80\"\n            stroke=\"#A88758\"\n            strokeWidth={0.7}\n            strokeDasharray=\"1.5 3\"\n          />\n\n          <path\n            d=\"M100 8 V 18 M100 182 V 192 M8 100 H 18 M182 100 H 192\"\n            stroke=\"#8B6F47\"\n            strokeWidth={1.4}\n            strokeLinecap=\"round\"\n          />\n          <path\n            d=\"M138.6 61.4 L 144.1 55.9 M61.4 138.6 L 55.9 144.1 M138.6 138.6 L 144.1 144.1 M61.4 61.4 L 55.9 55.9\"\n            stroke=\"#A88758\"\n            strokeWidth={0.9}\n            strokeLinecap=\"round\"\n          />\n\n          <g className=\"motif\" transform=\"translate(156 44)\">\n            <path\n              d=\"M 0 -6 A 6 6 0 1 0 0 6 A 4 4 0 1 1 0 -6 Z\"\n              fill=\"#FAF3E0\"\n            />\n          </g>\n          <g transform=\"translate(178 70)\">\n            <path\n              className=\"motif-fill\"\n              d=\"M 0 0 C -4 -2, -4 -6, 0 -8 C 4 -6, 4 -2, 0 0 Z\"\n            />\n            <path d=\"M 0 0 V -7\" stroke=\"#6E8A57\" strokeWidth={0.6} />\n          </g>\n          <g className=\"motif\" transform=\"translate(178 130)\">\n            <path\n              d=\"M -5 0 C -3 -3, -1 -3, 0 -1 C 1 -3, 3 -3, 5 0 C 3 1, 1 0, 0 1 C -1 0, -3 1, -5 0 Z\"\n              fill=\"#8B6F47\"\n            />\n            <circle cx={2.5} cy={-1.5} r={0.5} fill=\"#FBF4DF\" stroke=\"none\" />\n          </g>\n          <g transform=\"translate(156 156)\">\n            <path\n              className=\"motif-fill\"\n              d=\"M -5 0 C -5 -4, 5 -4, 5 0 Z\"\n            />\n            <path\n              d=\"M -1 0 V 4 M 1 0 V 4\"\n              stroke=\"#8B6F47\"\n              strokeWidth={0.8}\n              strokeLinecap=\"round\"\n            />\n          </g>\n          <g transform=\"translate(64 156)\">\n            <path\n              className=\"motif\"\n              d=\"M -3 0 V 4 C -3 5, 3 5, 3 0 Z\"\n              fill=\"#FBF4DF\"\n            />\n            <path\n              d=\"M -4 0 C -4 -3, 4 -3, 4 0 Z\"\n              fill=\"#8B6F47\"\n              stroke=\"#8B6F47\"\n              strokeWidth={0.6}\n            />\n          </g>\n          <g className=\"motif\" transform=\"translate(42 130)\">\n            <circle cx={-3} cy={0} r={2.5} />\n            <path d=\"M -0.5 0 H 6 M 4 0 V 2 M 5.5 0 V 1.5\" />\n          </g>\n          <g transform=\"translate(42 70)\">\n            <path\n              d=\"M 0 -6 C -2 -3, -2 -1, 0 1 C 2 -1, 2 -3, 0 -6 Z\"\n              fill=\"#C97B5C\"\n              stroke=\"#A55E42\"\n              strokeWidth={0.6}\n            />\n            <path\n              d=\"M -1.5 1 V 5 M 1.5 1 V 5 M -1.5 5 H 1.5\"\n              stroke=\"#8B6F47\"\n              strokeWidth={0.8}\n              strokeLinecap=\"round\"\n            />\n          </g>\n          <g transform=\"translate(64 44)\">\n            <circle r={3} fill=\"#D4A85A\" stroke=\"#A88758\" strokeWidth={0.6} />\n            <g stroke=\"#A88758\" strokeWidth={0.8} strokeLinecap=\"round\">\n              <path d=\"M 0 -5 V -7\" />\n              <path d=\"M 0 5 V 7\" />\n              <path d=\"M -5 0 H -7\" />\n              <path d=\"M 5 0 H 7\" />\n              <path d=\"M -3.5 -3.5 L -5 -5\" />\n              <path d=\"M 3.5 -3.5 L 5 -5\" />\n              <path d=\"M -3.5 3.5 L -5 5\" />\n              <path d=\"M 3.5 3.5 L 5 5\" />\n            </g>\n          </g>\n\n          <circle cx=\"100\" cy=\"8\" r={3} fill=\"#C97B5C\" />\n\n          <g stroke=\"#8B6F47\" strokeWidth={1} strokeLinecap=\"round\">\n            <line x1=\"100\" y1=\"100\" x2=\"100\" y2=\"42\" />\n            <line x1=\"100\" y1=\"100\" x2=\"158\" y2=\"100\" />\n            <line x1=\"100\" y1=\"100\" x2=\"100\" y2=\"158\" />\n            <line x1=\"100\" y1=\"100\" x2=\"42\" y2=\"100\" />\n          </g>\n\n          {points.map((cfg) => (\n            <ToolPoint\n              key={cfg.key}\n              cfg={cfg}\n              locked={lockedKey === cfg.key}\n              onHover={onHover}\n              onFocus={onFocus}\n              onClick={onClick}\n            />\n          ))}\n\n          <g opacity={0.55}>\n            <path d=\"M100 76 L 104 100 L 100 124 L 96 100 Z\" fill=\"#8FA876\" />\n            <path d=\"M76 100 L 100 104 L 124 100 L 100 96 Z\" fill=\"#8FA876\" />\n            <circle cx=\"100\" cy=\"100\" r={3} fill=\"#4F6D7A\" />\n            <circle\n              cx=\"100\"\n              cy=\"100\"\n              r={7}\n              fill=\"none\"\n              stroke=\"#8B6F47\"\n              strokeWidth={0.6}\n            />\n            <path\n              d=\"M97 100 Q 100 96, 103 100\"\n              stroke=\"#FBF4DF\"\n              strokeWidth={0.8}\n              fill=\"none\"\n              strokeLinecap=\"round\"\n            />\n          </g>\n        </g>\n      </svg>\n    </div>\n  );\n}\n"
     },
     {
       "path": "components/PostCard.tsx",
@@ -567,7 +1272,7 @@
     },
     {
       "path": "components/BenchOverlay.tsx",
-      "content": "\"use client\";\n\nimport { useEffect, useRef, useState } from \"react\";\nimport Image from \"next/image\";\nimport type { Book, ResolvedShelf, ShelfError, VaultData } from \"@/lib/books\";\n\ninterface BenchOverlayProps {\n  isOpen: boolean;\n  onClose: () => void;\n  shelf: ResolvedShelf;\n  vault: VaultData;\n}\n\ninterface Clip {\n  title: string;\n  url: string;\n  source: string;\n  date: string;\n  note: string;\n}\n\nfunction useLockBodyScroll(lock: boolean) {\n  useEffect(() => {\n    if (!lock) return;\n    const prev = document.body.style.overflow;\n    document.body.style.overflow = \"hidden\";\n    return () => {\n      document.body.style.overflow = prev;\n    };\n  }, [lock]);\n}\n\nfunction useEscapeKey(onClose: () => void, isOpen: boolean) {\n  useEffect(() => {\n    if (!isOpen) return;\n    const handler = (e: KeyboardEvent) => {\n      if (e.key === \"Escape\") onClose();\n    };\n    document.addEventListener(\"keydown\", handler);\n    return () => document.removeEventListener(\"keydown\", handler);\n  }, [isOpen, onClose]);\n}\n\nfunction useFocusTrap(\n  containerRef: React.RefObject<HTMLDivElement | null>,\n  isOpen: boolean\n) {\n  useEffect(() => {\n    if (!isOpen || !containerRef.current) return;\n\n    const container = containerRef.current;\n    const focusable = Array.from(\n      container.querySelectorAll(\n        'button, [href], input, select, textarea, [tabindex]:not([tabindex=\"-1\"])'\n      )\n    ) as HTMLElement[];\n\n    if (focusable.length === 0) return;\n\n    const first = focusable[0];\n    const last = focusable[focusable.length - 1];\n    first.focus();\n\n    const handler = (e: KeyboardEvent) => {\n      if (e.key !== \"Tab\") return;\n      if (e.shiftKey && document.activeElement === first) {\n        e.preventDefault();\n        last.focus();\n      } else if (!e.shiftKey && document.activeElement === last) {\n        e.preventDefault();\n        first.focus();\n      }\n    };\n\n    document.addEventListener(\"keydown\", handler);\n    return () => document.removeEventListener(\"keydown\", handler);\n  }, [isOpen, containerRef]);\n}\n\nfunction Cover({ book, className }: { book: Book; className?: string }) {\n  return (\n    <a\n      href={book.infoLink ?? \"#\"}\n      target=\"_blank\"\n      rel=\"noopener noreferrer\"\n      className={`bench-cover ${className ?? \"\"}`}\n      title={book.title}\n    >\n      {book.coverUrl ? (\n        <Image\n          src={book.coverUrl}\n          alt={book.title}\n          width={56}\n          height={84}\n          unoptimized\n        />\n      ) : (\n        <span className=\"bench-cover-placeholder\">{book.title.slice(0, 2)}</span>\n      )}\n    </a>\n  );\n}\n\nfunction ClipRow({ clip }: { clip: Clip }) {\n  const hasUrl = clip.url && clip.url.trim() !== \"\";\n  const content = (\n    <>\n      <span className=\"bench-clip-pin\" aria-hidden=\"true\" />\n      <span className=\"bench-clip-body\">\n        <span className=\"bench-clip-title\">{clip.title || \"Untitled clip\"}</span>\n        <span className=\"bench-clip-meta\">\n          <span className=\"bench-clip-source\">{clip.source || \"Unknown source\"}</span>\n          <span aria-hidden=\"true\">·</span>\n          <span>{clip.date || \"no date\"}</span>\n        </span>\n        {clip.note && <p className=\"bench-clip-note\">{clip.note}</p>}\n      </span>\n    </>\n  );\n\n  if (!hasUrl) {\n    return (\n      <div className=\"bench-clip bench-clip-static\" aria-label={clip.title || \"Untitled clip\"}>\n        {content}\n      </div>\n    );\n  }\n\n  return (\n    <a\n      href={clip.url}\n      target=\"_blank\"\n      rel=\"noopener noreferrer\"\n      className=\"bench-clip\"\n      aria-label={clip.title || clip.url}\n    >\n      {content}\n    </a>\n  );\n}\n\nfunction ErrorList({ errors }: { errors: ShelfError[] }) {\n  if (errors.length === 0) return null;\n  return (\n    <div className=\"bench-errors\">\n      <strong>Some books could not be loaded:</strong>\n      <ul className=\"bench-error-list\">\n        {errors.map((e) => (\n          <li key={e.isbn13}>\n            {e.isbn13}\n            {e.note && <span className=\"bench-error-note\"> — {e.note}</span>}\n          </li>\n        ))}\n      </ul>\n    </div>\n  );\n}\n\ninterface BookNoteChipProps {\n  book: Book & { note: string };\n  isSelected: boolean;\n  onSelect: () => void;\n  onClose: () => void;\n}\n\nfunction BookNoteChip({\n  book,\n  isSelected,\n  onSelect,\n  onClose,\n}: BookNoteChipProps) {\n  const id = `note-${book.googleBooksId}`;\n  return (\n    <>\n      <button\n        type=\"button\"\n        className={`bench-note-chip ${isSelected ? \"selected\" : \"\"}`}\n        onClick={onSelect}\n        aria-expanded={isSelected}\n        aria-controls={id}\n      >\n        {book.title}\n      </button>\n      {isSelected && (\n        <div id={id} className=\"bench-note-panel-row\">\n          <div className=\"bench-note-panel\">\n            <div className=\"bench-note-head\">\n              <strong>{book.title}</strong>\n              <button\n                type=\"button\"\n                onClick={onClose}\n                className=\"bench-note-close\"\n                aria-label=\"Close note\"\n              >\n                ×\n              </button>\n            </div>\n            {book.note ? (\n              <p className=\"bench-note-body\">{book.note}</p>\n            ) : (\n              <p className=\"bench-note-empty\">\n                No note yet. Add one in the admin bench editor.\n              </p>\n            )}\n          </div>\n        </div>\n      )}\n    </>\n  );\n}\n\ninterface BookNoteGroupProps {\n  title: string;\n  count: number;\n  books: (Book & { note: string })[];\n  selectedBookId: string | null;\n  onSelect: (id: string) => void;\n  onClose: () => void;\n}\n\nfunction BookNoteGroup({\n  title,\n  count,\n  books,\n  selectedBookId,\n  onSelect,\n  onClose,\n}: BookNoteGroupProps) {\n  if (books.length === 0) return null;\n  return (\n    <div className=\"bench-note-group-block\">\n      <h5 className=\"bench-note-group-title\">\n        {title} <span className=\"bench-count\">· {count}</span>\n      </h5>\n      <div className=\"bench-note-chips\">\n        {books.map((book) => (\n          <BookNoteChip\n            key={book.googleBooksId}\n            book={book}\n            isSelected={selectedBookId === book.googleBooksId}\n            onSelect={() => onSelect(book.googleBooksId)}\n            onClose={onClose}\n          />\n        ))}\n      </div>\n    </div>\n  );\n}\n\nexport default function BenchOverlay({\n  isOpen,\n  onClose,\n  shelf,\n  vault,\n}: BenchOverlayProps) {\n  const panelRef = useRef<HTMLDivElement>(null);\n  const closeRef = useRef<HTMLButtonElement>(null);\n  const clips: Clip[] = vault.clips;\n  const [selectedBookId, setSelectedBookId] = useState<string | null>(null);\n\n  useLockBodyScroll(isOpen);\n  useEscapeKey(onClose, isOpen);\n  useFocusTrap(panelRef, isOpen);\n\n  const openCount = shelf.currentlyReading.length;\n  const waitingCount = shelf.tbr.length;\n  const hasBooks = openCount > 0 || waitingCount > 0;\n  const hasErrors = shelf.errors.length > 0;\n\n  return (\n    <div\n      ref={panelRef}\n      className={`bench-overlay ${isOpen ? \"open\" : \"\"}`}\n      role=\"dialog\"\n      aria-modal=\"true\"\n      aria-labelledby=\"bench-title\"\n      onClick={(e) => {\n        if (e.target === e.currentTarget) onClose();\n      }}\n    >\n      <div className=\"bench-card\">\n        <h2 id=\"bench-title\" className=\"visually-hidden\">\n          The bench — shelf and vault\n        </h2>\n        <button\n          ref={closeRef}\n          type=\"button\"\n          className=\"bench-card-close\"\n          onClick={onClose}\n          aria-label=\"Close bench\"\n        >\n          ×\n        </button>\n\n        <div className=\"bench-grid\">\n          <div className=\"bench-section\">\n            <div className=\"bench-section-head\">\n              <h4 id=\"bench-shelf-title\">On the bench</h4>\n              <span className=\"bench-count\">\n                {openCount} open · {waitingCount} waiting\n              </span>\n            </div>\n\n            {hasBooks ? (\n              <>\n                {(openCount > 0 || waitingCount > 0) && (\n                  <div\n                    className=\"bench-cover-row\"\n                    aria-labelledby=\"bench-shelf-title\"\n                  >\n                    {[...shelf.currentlyReading, ...shelf.tbr].map((book, i, arr) => {\n                      let className = \"lift\";\n                      const total = arr.length;\n                      if (total > 1) {\n                        if (i === 0) className = \"tilt-l\";\n                        else if (i === total - 1) className = \"tilt-r\";\n                      }\n                      return (\n                        <Cover\n                          key={book.googleBooksId}\n                          book={book}\n                          className={className}\n                        />\n                      );\n                    })}\n                  </div>\n                )}\n                <div className=\"bench-shelf-divider\" />\n                <div className=\"bench-shelf-notes\">\n                  <BookNoteGroup\n                    title=\"Currently reading\"\n                    count={openCount}\n                    books={shelf.currentlyReading}\n                    selectedBookId={selectedBookId}\n                    onSelect={setSelectedBookId}\n                    onClose={() => setSelectedBookId(null)}\n                  />\n                  <BookNoteGroup\n                    title=\"Waiting\"\n                    count={waitingCount}\n                    books={shelf.tbr}\n                    selectedBookId={selectedBookId}\n                    onSelect={setSelectedBookId}\n                    onClose={() => setSelectedBookId(null)}\n                  />\n                </div>\n                {hasErrors && <ErrorList errors={shelf.errors} />}\n              </>\n            ) : (\n              <div className=\"bench-empty-block\">\n                <p className=\"bench-empty\">The bench is empty right now.</p>\n                {hasErrors && <ErrorList errors={shelf.errors} />}\n              </div>\n            )}\n          </div>\n\n          <div className=\"bench-section\">\n            <div className=\"bench-section-head\">\n              <h4 id=\"bench-vault-title\">Things worth keeping</h4>\n              <span className=\"bench-count\">{clips.length} kept</span>\n            </div>\n\n            {clips.length > 0 ? (\n              <>\n                <div\n                  className=\"bench-clip-stack\"\n                  aria-labelledby=\"bench-vault-title\"\n                >\n                  {clips.slice(0, 5).map((clip, i) => (\n                    <ClipRow key={`${clip.url || clip.title}-${i}`} clip={clip} />\n                  ))}\n                </div>\n                {clips.length > 5 && (\n                  <>\n                    <div className=\"bench-shelf-divider\" />\n                    <div className=\"bench-section-foot\">\n                      <span>+{clips.length - 5} more clipped</span>\n                    </div>\n                  </>\n                )}\n              </>\n            ) : (\n              <div className=\"bench-empty-block\">\n                <p className=\"bench-empty\">No clips in the vault yet.</p>\n                <p className=\"bench-empty-hint\">\n                  Add links from the admin bench editor to fill this shelf.\n                </p>\n              </div>\n            )}\n          </div>\n        </div>\n\n        <div className=\"bench-close-prompt\">\n          <button type=\"button\" onClick={onClose}>\n            ← roll the wagon back\n          </button>\n        </div>\n      </div>\n    </div>\n  );\n}\n"
+      "content": "\"use client\";\r\n\r\nimport { useEffect, useRef } from \"react\";\r\nimport BookWagonView from \"./BookWagonView\";\r\nimport type { ResolvedShelf, VaultData } from \"@/lib/books\";\r\n\r\ninterface BenchOverlayProps {\r\n  isOpen: boolean;\r\n  onClose: () => void;\r\n  shelf: ResolvedShelf;\r\n  vault: VaultData;\r\n}\r\n\r\ninterface Clip {\r\n  title: string;\r\n  url: string;\r\n  source: string;\r\n  date: string;\r\n  note: string;\r\n}\r\n\r\nfunction useLockBodyScroll(lock: boolean) {\r\n  useEffect(() => {\r\n    if (!lock) return;\r\n    const prev = document.body.style.overflow;\r\n    document.body.style.overflow = \"hidden\";\r\n    return () => {\r\n      document.body.style.overflow = prev;\r\n    };\r\n  }, [lock]);\r\n}\r\n\r\nfunction useEscapeKey(onClose: () => void, isOpen: boolean) {\r\n  useEffect(() => {\r\n    if (!isOpen) return;\r\n    const handler = (e: KeyboardEvent) => {\n      if (e.target instanceof Element && e.target.closest(\"dialog\")) return;\n      if (e.key === \"Escape\") onClose();\n    };\r\n    document.addEventListener(\"keydown\", handler);\r\n    return () => document.removeEventListener(\"keydown\", handler);\r\n  }, [isOpen, onClose]);\r\n}\r\n\r\nfunction useFocusTrap(\r\n  containerRef: React.RefObject<HTMLDivElement | null>,\r\n  isOpen: boolean\r\n) {\r\n  useEffect(() => {\r\n    if (!isOpen || !containerRef.current) return;\r\n\r\n    const previousFocus = document.activeElement as HTMLElement | null;\r\n    const container = containerRef.current;\r\n    const focusable = Array.from(\r\n      container.querySelectorAll(\r\n        'button, [href], input, select, textarea, [tabindex]:not([tabindex=\"-1\"])'\r\n      )\r\n    ) as HTMLElement[];\r\n\r\n    if (focusable.length === 0) return;\r\n\r\n    const first = focusable[0];\r\n    first.focus();\r\n\r\n    const handler = (e: KeyboardEvent) => {\n      if (e.target instanceof Element && e.target.closest(\"dialog\")) return;\n      if (e.key !== \"Tab\") return;\n      const current = Array.from(container.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), summary, [tabindex=\"0\"]')).filter(el=>el.getClientRects().length>0);\r\n      const first = current[0]; const last = current[current.length-1];\r\n      if (!first || !last) return;\r\n      if (e.shiftKey && document.activeElement === first) {\r\n        e.preventDefault();\r\n        last.focus();\r\n      } else if (!e.shiftKey && document.activeElement === last) {\r\n        e.preventDefault();\r\n        first.focus();\r\n      }\r\n    };\r\n\r\n    document.addEventListener(\"keydown\", handler);\r\n    return () => { document.removeEventListener(\"keydown\", handler);previousFocus?.focus(); };\r\n  }, [isOpen, containerRef]);\r\n}\r\n\r\nfunction ClipRow({ clip }: { clip: Clip }) {\r\n  const hasUrl = clip.url && clip.url.trim() !== \"\";\r\n  const content = (\r\n    <>\r\n      <span className=\"bench-clip-pin\" aria-hidden=\"true\" />\r\n      <span className=\"bench-clip-body\">\r\n        <span className=\"bench-clip-title\">{clip.title || \"Untitled clip\"}</span>\r\n        <span className=\"bench-clip-meta\">\r\n          <span className=\"bench-clip-source\">{clip.source || \"Unknown source\"}</span>\r\n          <span aria-hidden=\"true\">·</span>\r\n          <span>{clip.date || \"no date\"}</span>\r\n        </span>\r\n        {clip.note && <p className=\"bench-clip-note\">{clip.note}</p>}\r\n      </span>\r\n    </>\r\n  );\r\n\r\n  if (!hasUrl) {\r\n    return (\r\n      <div className=\"bench-clip bench-clip-static\" aria-label={clip.title || \"Untitled clip\"}>\r\n        {content}\r\n      </div>\r\n    );\r\n  }\r\n\r\n  return (\r\n    <a\r\n      href={clip.url}\r\n      target=\"_blank\"\r\n      rel=\"noopener noreferrer\"\r\n      className=\"bench-clip\"\r\n      aria-label={clip.title || clip.url}\r\n    >\r\n      {content}\r\n    </a>\r\n  );\r\n}\r\n\r\nexport default function BenchOverlay({\r\n  isOpen,\r\n  onClose,\r\n  shelf,\r\n  vault,\r\n}: BenchOverlayProps) {\r\n  const panelRef = useRef<HTMLDivElement>(null);\r\n  const closeRef = useRef<HTMLButtonElement>(null);\r\n  const clips: Clip[] = vault.clips;\r\n\r\n  useLockBodyScroll(isOpen);\r\n  useEscapeKey(onClose, isOpen);\r\n  useFocusTrap(panelRef, isOpen);\r\n\r\n\r\n  return (\r\n    <div\r\n      ref={panelRef}\r\n      className={`bench-overlay ${isOpen ? \"open\" : \"\"}`}\r\n      inert={!isOpen}\r\n      aria-hidden={!isOpen}\r\n      role=\"dialog\"\r\n      aria-modal=\"true\"\r\n      aria-labelledby=\"bench-title\"\r\n      onClick={(e) => {\r\n        if (e.target === e.currentTarget) onClose();\r\n      }}\r\n    >\r\n      <div className=\"bench-card\" style={{maxWidth:1120}}>\r\n        <h2 id=\"bench-title\" className=\"visually-hidden\">\r\n          The bench — shelf and vault\r\n        </h2>\r\n        <button\r\n          ref={closeRef}\r\n          type=\"button\"\r\n          className=\"bench-card-close\"\r\n          onClick={onClose}\r\n          aria-label=\"Close bench\"\r\n        >\r\n          ×\r\n        </button>\r\n\r\n        <div className=\"bench-grid\" style={{display:\"block\"}}>\r\n          <BookWagonView shelf={shelf} isOpen={isOpen}/>\r\n          <div className=\"bench-section\">\r\n            <div className=\"bench-section-head\">\r\n              <h4 id=\"bench-vault-title\">Things worth keeping</h4>\r\n              <span className=\"bench-count\">{clips.length} kept</span>\r\n            </div>\r\n\r\n            {clips.length > 0 ? (\r\n              <>\r\n                <div\r\n                  className=\"bench-clip-stack\"\r\n                  aria-labelledby=\"bench-vault-title\"\r\n                >\r\n                  {clips.slice(0, 5).map((clip, i) => (\r\n                    <ClipRow key={`${clip.url || clip.title}-${i}`} clip={clip} />\r\n                  ))}\r\n                </div>\r\n                {clips.length > 5 && (\r\n                  <>\r\n                    <div className=\"bench-shelf-divider\" />\r\n                    <div className=\"bench-section-foot\">\r\n                      <span>+{clips.length - 5} more clipped</span>\r\n                    </div>\r\n                  </>\r\n                )}\r\n              </>\r\n            ) : (\r\n              <div className=\"bench-empty-block\">\r\n                <p className=\"bench-empty\">No clips in the vault yet.</p>\r\n                <p className=\"bench-empty-hint\">\r\n                  Add links from the admin bench editor to fill this shelf.\r\n                </p>\r\n              </div>\r\n            )}\r\n          </div>\r\n        </div>\r\n\r\n        <div className=\"bench-close-prompt\">\r\n          <button type=\"button\" onClick={onClose}>\r\n            ← roll the wagon back\r\n          </button>\r\n        </div>\r\n      </div>\r\n    </div>\r\n  );\r\n}\r\n"
     }
   ]
 }

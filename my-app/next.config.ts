@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
       { source: "/portrait/vn", destination: "/portrait/vn.html" },
       { source: "/portrait/books", destination: "/portrait/books.html" },
       { source: "/portrait/tinker", destination: "/portrait/tinker.html" },
+      { source: "/portrait/afterglow", destination: "/portrait/afterglow.html" },
     ];
   },
 };
