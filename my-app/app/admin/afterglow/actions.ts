@@ -1,5 +1,6 @@
 "use server"
 
+import { randomBytes } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { requireAdmin } from "@/lib/auth"
 import {
@@ -8,7 +9,9 @@ import {
   getAfterglowEntries,
   getAfterglowEntryById,
   getAfterglowEntryBySlug,
+  getAfterglowIngestKeyMeta,
   getAfterglowSlugs,
+  setAfterglowIngestKeyHash,
   updateAfterglowEntry,
   type AfterglowEntry,
   type AfterglowHoldType,
@@ -21,6 +24,7 @@ import {
   projectSlugify,
 } from "@/lib/afterglow/envelope"
 import { renderAfterglowBodyHtml } from "@/lib/afterglow/render"
+import { sha256Hex } from "@/lib/afterglow/http"
 import { removeUnreferencedAfterglowObjects } from "@/lib/afterglow/cleanup"
 import { sanitizeSlug } from "@/lib/slug"
 
@@ -235,6 +239,53 @@ export async function deleteAfterglowEntryAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : "Failed to delete afterglow entry",
+    }
+  }
+}
+
+// ── External ingest key (production-generated, Threadsave-style) ───────────
+// The admin generates/rotates/revokes a random 32-byte token here; only its
+// sha256 hash is persisted (setAfterglowIngestKeyHash). The plaintext token
+// is returned to the admin ONCE and never stored or logged.
+
+export async function getAdminAfterglowIngestKeyMeta(): Promise<{
+  active: boolean
+  rotated_at: string | null
+}> {
+  await requireAdmin()
+  return getAfterglowIngestKeyMeta()
+}
+
+export async function rotateAfterglowIngestKeyAction(): Promise<
+  | { success: true; token: string }
+  | { success: false; error: string }
+> {
+  try {
+    await requireAdmin()
+    const token = randomBytes(32).toString("hex")
+    await setAfterglowIngestKeyHash(sha256Hex(token))
+    revalidateAfterglow()
+    return { success: true, token }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to rotate ingest key",
+    }
+  }
+}
+
+export async function revokeAfterglowIngestKeyAction(): Promise<
+  { success: true } | { success: false; error: string }
+> {
+  try {
+    await requireAdmin()
+    await setAfterglowIngestKeyHash(null)
+    revalidateAfterglow()
+    return { success: true }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to revoke ingest key",
     }
   }
 }

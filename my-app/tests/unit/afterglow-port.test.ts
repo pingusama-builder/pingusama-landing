@@ -172,12 +172,17 @@ describe("返景 afterglow — API + DB + admin surface", () => {
     expect(existsSync(join(root, "app/admin/afterglow/actions.ts"))).toBe(true)
     expect(existsSync(join(root, "components/AfterglowEditor.tsx"))).toBe(true)
     expect(existsSync(join(root, "components/AdminAfterglowTable.tsx"))).toBe(true)
+    expect(existsSync(join(root, "components/AfterglowIngestTokenPanel.tsx"))).toBe(true)
 
     const actions = read("app/admin/afterglow/actions.ts")
     expect(actions).toContain("saveAfterglowEntryAction")
     expect(actions).toContain("deleteAfterglowEntryAction")
     expect(actions).toContain("settleAfterglowAction")
     expect(actions).toContain("setAfterglowStatusAction")
+    expect(actions).toContain("rotateAfterglowIngestKeyAction")
+    expect(actions).toContain("revokeAfterglowIngestKeyAction")
+    expect(actions).toContain("randomBytes(32)")
+    expect(actions).toContain("setAfterglowIngestKeyHash(sha256Hex(token))")
     expect(actions).toContain('revalidatePath("/portrait/afterglow")')
     // each exported action calls requireAdmin() first
     const exportCount = (actions.match(/export async function (\w+)/g) ?? []).length
@@ -200,6 +205,8 @@ describe("返景 afterglow — API + DB + admin surface", () => {
     expect(schema).toContain("hold_type = 'settled' OR (hold_reason IS NOT NULL")
     expect(schema).toContain("ALTER TABLE public.afterglow_entries ENABLE ROW LEVEL SECURITY;")
     expect(schema).toContain("afterglow-files")
+    expect(schema).toContain("CREATE TABLE IF NOT EXISTS public.afterglow_ingest_keys")
+    expect(schema).toContain("ALTER TABLE public.afterglow_ingest_keys ENABLE ROW LEVEL SECURITY;")
     expect(schema).toContain("public = false")
     expect(schema).toContain("file_size_limit = 5242880")
     // no anon/authenticated policy on afterglow_entries

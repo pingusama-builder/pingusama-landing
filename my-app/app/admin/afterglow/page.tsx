@@ -1,8 +1,9 @@
 import Link from "next/link"
 import { requireAdmin } from "@/lib/auth"
-import { getAdminAfterglowEntries } from "./actions"
+import { getAdminAfterglowEntries, getAdminAfterglowIngestKeyMeta } from "./actions"
 import AdminHeader from "@/components/AdminHeader"
 import AdminAfterglowTable from "@/components/AdminAfterglowTable"
+import AfterglowIngestTokenPanel from "@/components/AfterglowIngestTokenPanel"
 import Footer from "@/components/Footer"
 import {
   cleanupOrphanedAfterglowObjects,
@@ -29,6 +30,10 @@ export default async function AdminAfterglowPage() {
   // No-cron piggyback (Vercel Hobby): sweep unconfirmed/orphaned storage
   // objects older than 14 days on mount, then show storage usage.
   let storageText = "—"
+  let ingestKeyMeta: { active: boolean; rotated_at: string | null } = {
+    active: false,
+    rotated_at: null,
+  }
   if (!tableMissing) {
     try {
       await cleanupOrphanedAfterglowObjects()
@@ -40,6 +45,11 @@ export default async function AdminAfterglowPage() {
       storageText = formatStorageUsage(usage.totalBytes)
     } catch {
       storageText = "—"
+    }
+    try {
+      ingestKeyMeta = await getAdminAfterglowIngestKeyMeta()
+    } catch {
+      ingestKeyMeta = { active: false, rotated_at: null }
     }
   }
 
@@ -68,6 +78,13 @@ export default async function AdminAfterglowPage() {
             New entry
           </Link>
         </div>
+
+        {!tableMissing && (
+          <AfterglowIngestTokenPanel
+            active={ingestKeyMeta.active}
+            rotatedAt={ingestKeyMeta.rotated_at}
+          />
+        )}
 
         {tableMissing ? (
           <div className="detail">

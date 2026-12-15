@@ -9,6 +9,7 @@ vi.mock("@/lib/db/afterglow", () => ({
   getAfterglowStorageUsage: vi.fn(),
   countRecentAfterglowWrites: vi.fn(),
   recordAfterglowWrite: vi.fn(),
+  getAfterglowIngestKeyHash: vi.fn(),
 }))
 
 vi.mock("@/lib/afterglow/storage", () => ({
@@ -29,6 +30,7 @@ import {
   getAfterglowStorageUsage,
   countRecentAfterglowWrites,
   recordAfterglowWrite,
+  getAfterglowIngestKeyHash,
 } from "@/lib/db/afterglow"
 import {
   afterglowObjectExists,
@@ -38,6 +40,7 @@ import {
 import { POST as ingest } from "@/app/api/afterglow/ingest/route"
 import { POST as uploadUrls } from "@/app/api/afterglow/[id]/upload-urls/route"
 import { POST as confirmAttachments } from "@/app/api/afterglow/[id]/confirm-attachments/route"
+import { sha256Hex } from "@/lib/afterglow/http"
 
 const TOKEN = "test-ingest-token"
 const SHA = "9b1f4c8e9b1f4c8e9b1f4c8e9b1f4c8e9b1f4c8e9b1f4c8e9b1f4c8e9b1f4c8e"
@@ -111,6 +114,7 @@ beforeEach(() => {
   vi.mocked(recordAfterglowWrite).mockResolvedValue(undefined)
   vi.mocked(getAfterglowSlugs).mockResolvedValue([])
   vi.mocked(getAfterglowStorageUsage).mockResolvedValue({ totalBytes: 0, byHash: {} })
+  vi.mocked(getAfterglowIngestKeyHash).mockResolvedValue(null)
   vi.mocked(afterglowObjectExists).mockResolvedValue(false)
   vi.mocked(getAfterglowObjectInfo).mockResolvedValue(null)
   vi.mocked(createAfterglowUploadUrl).mockResolvedValue(null)
@@ -502,5 +506,51 @@ describe("返景 stored attachment chain: ingest → upload-urls → confirm-att
     )
     expect(troveRes.status).toBe(413)
     expect(updateAfterglowEntry).not.toHaveBeenCalled()
+  })
+})
+
+describe("POST /api/afterglow/ingest — DB-backed admin-generated key (Threadsave-style)", () => {
+  const DB_TOKEN = "db-generated-skill-token-0123456789abcdef"
+
+  function mockSuccessfulCreate() {
+    vi.mocked(findAfterglowEntriesByDedupeKey).mockResolvedValue([])
+    vi.mocked(createAfterglowEntry).mockResolvedValue({
+      id: "e-dbkey",
+      slug: "ingest-test-entry",
+      status: "pending",
+    } as never)
+  }
+
+  test("active DB key hash (sha256) accepts matching token even when env is unset", async () => {
+    delete process.env.AFTERGLOW_INGEST_TOKEN
+    vi.mocked(getAfterglowIngestKeyHash).mockResolvedValue(sha256Hex(DB_TOKEN))
+    mockSuccessfulCreate()
+
+    const res = await ingest(ingestRequest(envelopeRaw(), { Authorization: `Bearer ${DB_TOKEN}` }))
+    expect(res.status).toBe(201)
+    expect(createAfterglowEntry).toHaveBeenCalled()
+  })
+
+  test("wrong token against active DB key → 401", async () => {
+    delete process.env.AFTERGLOW_INGEST_TOKEN
+    vi.mocked(getAfterglowIngestKeyHash).mockResolvedValue(sha256Hex(DB_TOKEN))
+    const res = await ingest(ingestRequest(envelopeRaw(), { Authorization: "Bearer wrong" }))
+    expect(res.status).toBe(401)
+    expect(createAfterglowEntry).not.toHaveBeenCalled()
+  })
+
+  test("active DB key takes precedence: the env fallback token is rejected while a DB key exists", async () => {
+    process.env.AFTERGLOW_INGEST_TOKEN = TOKEN
+    vi.mocked(getAfterglowIngestKeyHash).mockResolvedValue(sha256Hex(DB_TOKEN))
+    const res = await ingest(ingestRequest(envelopeRaw(), { Authorization: `Bearer ${TOKEN}` }))
+    expect(res.status).toBe(401)
+    expect(createAfterglowEntry).not.toHaveBeenCalled()
+  })
+
+  test("revoked (null DB key) + no env token fails closed with 503", async () => {
+    delete process.env.AFTERGLOW_INGEST_TOKEN
+    vi.mocked(getAfterglowIngestKeyHash).mockResolvedValue(null)
+    const res = await ingest(ingestRequest(envelopeRaw()))
+    expect(res.status).toBe(503)
   })
 })

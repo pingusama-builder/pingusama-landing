@@ -3,6 +3,7 @@
 import { createHash, timingSafeEqual } from "node:crypto"
 import {
   countRecentAfterglowWrites,
+  getAfterglowIngestKeyHash,
   recordAfterglowWrite,
 } from "@/lib/db/afterglow"
 
@@ -55,13 +56,34 @@ export type IngestAuthResult =
   | { ok: true }
   | { ok: false; status: 401 | 503; error: string }
 
+export function sha256Hex(value: string): string {
+  return createHash("sha256").update(value, "utf8").digest("hex")
+}
+
+function hashEquals(provided: string, expectedHex: string): boolean {
+  if (!/^[a-f0-9]{64}$/i.test(expectedHex)) return false
+  const providedBuf = createHash("sha256").update(provided, "utf8").digest()
+  const expectedBuf = Buffer.from(expectedHex, "hex")
+  if (providedBuf.length !== expectedBuf.length) return false
+  return timingSafeEqual(providedBuf, expectedBuf)
+}
+
 /** Bearer token verification for external ingest routes.
- *  - Fails closed (503) when AFTERGLOW_INGEST_TOKEN is missing/empty.
- *  - Hashes both tokens to 32-byte digests and compares with timingSafeEqual
- *    (avoids length-mismatch throws and timing leaks). */
-export function verifyIngestToken(req: Request): IngestAuthResult {
-  const expected = process.env.AFTERGLOW_INGEST_TOKEN
-  if (!expected || !expected.trim()) {
+ *  Primary source: the active key hash generated in /admin/afterglow
+ *  (Threadsave-style pairing flow — only sha256(plaintext) is stored in DB).
+ *  Fallback: AFTERGLOW_INGEST_TOKEN env var (used when no DB key is active,
+ *  e.g. local/tests). Fails closed (503) when neither source is configured.
+ *  Comparisons hash both sides to 32-byte digests and use timingSafeEqual
+ *  (avoids length-mismatch throws and timing leaks). */
+export async function verifyIngestToken(req: Request): Promise<IngestAuthResult> {
+  let dbHash: string | null = null
+  try {
+    dbHash = await getAfterglowIngestKeyHash()
+  } catch {
+    dbHash = null
+  }
+  const envToken = process.env.AFTERGLOW_INGEST_TOKEN?.trim() || ""
+  if (!dbHash && !envToken) {
     return { ok: false, status: 503, error: "Ingest is not configured" }
   }
   const header = req.headers.get("authorization") ?? ""
@@ -69,12 +91,14 @@ export function verifyIngestToken(req: Request): IngestAuthResult {
   if (!match || !match[1].trim()) {
     return { ok: false, status: 401, error: "Unauthorized" }
   }
-  const providedHash = createHash("sha256").update(match[1].trim(), "utf8").digest()
-  const expectedHash = createHash("sha256").update(expected, "utf8").digest()
-  if (providedHash.length !== expectedHash.length) {
-    return { ok: false, status: 401, error: "Unauthorized" }
+  const provided = match[1].trim()
+  // An active DB key takes precedence over the env fallback.
+  if (dbHash) {
+    return hashEquals(provided, dbHash)
+      ? { ok: true }
+      : { ok: false, status: 401, error: "Unauthorized" }
   }
-  return timingSafeEqual(providedHash, expectedHash)
+  return hashEquals(provided, sha256Hex(envToken))
     ? { ok: true }
     : { ok: false, status: 401, error: "Unauthorized" }
 }

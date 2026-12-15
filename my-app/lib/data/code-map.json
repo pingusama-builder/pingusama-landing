@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T07:25:56.766Z",
+  "generatedAt": "2026-12-15T12:38:21.380Z",
   "routes": [
     {
       "path": "/admin/afterglow/edit/:slug",
@@ -170,6 +170,10 @@
     {
       "name": "AfterglowEditor",
       "file": "components/AfterglowEditor.tsx"
+    },
+    {
+      "name": "AfterglowIngestTokenPanel",
+      "file": "components/AfterglowIngestTokenPanel.tsx"
     },
     {
       "name": "BenchDiagnostics",
@@ -353,6 +357,7 @@
         "BodyTooLargeError",
         "readBoundedText",
         "IngestAuthResult",
+        "sha256Hex",
         "verifyIngestToken",
         "checkRateLimit",
         "recordWrite"
@@ -803,6 +808,9 @@
         "getAfterglowStorageUsage",
         "countRecentAfterglowWrites",
         "recordAfterglowWrite",
+        "getAfterglowIngestKeyHash",
+        "getAfterglowIngestKeyMeta",
+        "setAfterglowIngestKeyHash",
         "deleteAfterglowWriteEventsBefore"
       ]
     },

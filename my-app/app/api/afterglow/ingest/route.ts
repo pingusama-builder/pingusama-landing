@@ -45,7 +45,7 @@ function uniqueSlug(base: string, existing: Set<string>): string {
 }
 
 export async function POST(req: Request) {
-  const auth = verifyIngestToken(req)
+  const auth = await verifyIngestToken(req)
   if (!auth.ok) return jsonResponse({ error: auth.error }, auth.status)
 
   const contentType = (req.headers.get("content-type") ?? "").toLowerCase()

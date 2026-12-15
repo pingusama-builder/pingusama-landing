@@ -121,6 +121,16 @@ async function main() {
     "create afterglow_write_events + RLS",
   );
   await runSql(
+    `CREATE TABLE IF NOT EXISTS public.afterglow_ingest_keys (
+       id integer PRIMARY KEY CHECK (id = 1),
+       key_hash text,
+       rotated_at timestamptz,
+       updated_at timestamptz NOT NULL DEFAULT now()
+     );
+     ALTER TABLE public.afterglow_ingest_keys ENABLE ROW LEVEL SECURITY;`,
+    "create afterglow_ingest_keys + RLS",
+  );
+  await runSql(
     `INSERT INTO storage.buckets (id, name, public, file_size_limit)
      VALUES ('afterglow-files', 'afterglow-files', false, 5242880)
      ON CONFLICT (id) DO UPDATE SET public = false, file_size_limit = 5242880;`,
@@ -132,7 +142,8 @@ async function main() {
             (SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND tablename='afterglow_entries') AS idx_count,
             (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='afterglow_entries') AS policy_count,
             (SELECT public FROM storage.buckets WHERE id='afterglow-files') AS bucket_public,
-            (SELECT file_size_limit FROM storage.buckets WHERE id='afterglow-files') AS bucket_file_size_limit
+            (SELECT file_size_limit FROM storage.buckets WHERE id='afterglow-files') AS bucket_file_size_limit,
+            (SELECT relrowsecurity FROM pg_class WHERE relname='afterglow_ingest_keys') AS ingest_keys_rls
        FROM pg_class c WHERE c.relname='afterglow_entries';`,
     "verify state",
   );

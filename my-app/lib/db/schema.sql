@@ -469,6 +469,20 @@ CREATE INDEX IF NOT EXISTS idx_afterglow_write_events_created
 
 ALTER TABLE public.afterglow_write_events ENABLE ROW LEVEL SECURITY;
 
+-- Single active external-ingest key for the pingu-afterglow skill (mirrors
+-- Threadsave's pairing flow): the admin generates/rotates/revokes a random
+-- 32-byte token from /admin/afterglow; ONLY its sha256 hex hash is stored
+-- here (never the plaintext). Service-role only; RLS on, zero policies.
+-- key_hash IS NULL means revoked / never generated → ingest fails closed.
+CREATE TABLE IF NOT EXISTS public.afterglow_ingest_keys (
+  id integer PRIMARY KEY CHECK (id = 1),
+  key_hash text,
+  rotated_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.afterglow_ingest_keys ENABLE ROW LEVEL SECURITY;
+
 -- Private attachment bucket (zero broad SELECT policies on storage.objects).
 INSERT INTO storage.buckets (id, name, public, file_size_limit)
 VALUES ('afterglow-files', 'afterglow-files', false, 5242880)

@@ -36,7 +36,7 @@ export async function POST(
   req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const auth = verifyIngestToken(req)
+  const auth = await verifyIngestToken(req)
   if (!auth.ok) return jsonResponse({ error: auth.error }, auth.status)
 
   try {

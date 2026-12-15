@@ -242,6 +242,57 @@ export async function recordAfterglowWrite(kind: string): Promise<void> {
   handleError(error)
 }
 
+// ── External ingest key (production-generated, Threadsave-style) ─────────────
+// Single active key row (id = 1). Only the sha256 hex hash is stored; the
+// plaintext token is generated in /admin/afterglow and returned to the admin
+// once. key_hash NULL = revoked / never generated (fail closed).
+
+export async function getAfterglowIngestKeyHash(): Promise<string | null> {
+  const client = getClient()
+  const { data, error } = await client
+    .from("afterglow_ingest_keys")
+    .select("key_hash")
+    .eq("id", 1)
+    .maybeSingle()
+  handleError(error)
+  const hash = (data as { key_hash?: string | null } | null)?.key_hash ?? null
+  return typeof hash === "string" && hash.trim() ? hash.trim() : null
+}
+
+export async function getAfterglowIngestKeyMeta(): Promise<{
+  active: boolean
+  rotated_at: string | null
+}> {
+  const client = getClient()
+  const { data, error } = await client
+    .from("afterglow_ingest_keys")
+    .select("key_hash, rotated_at")
+    .eq("id", 1)
+    .maybeSingle()
+  handleError(error)
+  const row = data as { key_hash?: string | null; rotated_at?: string | null } | null
+  return {
+    active: typeof row?.key_hash === "string" && row.key_hash.trim().length > 0,
+    rotated_at: row?.rotated_at ?? null,
+  }
+}
+
+/** Upsert the single active key hash (or pass null to revoke). */
+export async function setAfterglowIngestKeyHash(hash: string | null): Promise<void> {
+  const client = getClient()
+  const now = new Date().toISOString()
+  const { error } = await client.from("afterglow_ingest_keys").upsert(
+    {
+      id: 1,
+      key_hash: hash,
+      rotated_at: hash ? now : null,
+      updated_at: now,
+    },
+    { onConflict: "id" },
+  )
+  handleError(error)
+}
+
 /** Delete rate-limit log rows older than the given ISO timestamp (7-day
  *  retention, piggybacked on /admin/afterglow mount — no cron on Hobby). */
 export async function deleteAfterglowWriteEventsBefore(beforeIso: string): Promise<void> {
