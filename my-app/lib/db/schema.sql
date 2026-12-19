@@ -435,6 +435,8 @@ CREATE TABLE IF NOT EXISTS public.afterglow_entries (
   body_markdown text NOT NULL DEFAULT '',
   body_html text NOT NULL DEFAULT '',
   attachments jsonb NOT NULL DEFAULT '[]'::jsonb,
+  cover_name text,               -- display-face image: one of the stored image attachments
+  cover_poster_name text,        -- optional still poster for animated covers (prefers-reduced-motion)
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'published', 'archived')),
   sort_order integer NOT NULL DEFAULT 0,
   dedupe_key text NOT NULL,

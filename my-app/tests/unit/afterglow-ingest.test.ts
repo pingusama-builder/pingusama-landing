@@ -554,3 +554,109 @@ describe("POST /api/afterglow/ingest — DB-backed admin-generated key (Threadsa
     expect(res.status).toBe(503)
   })
 })
+
+describe("返景 cover (展示面) persistence", () => {
+  const COVER_SHA = "a".repeat(64)
+  const POSTER_SHA = "b".repeat(64)
+
+  test("ingest persists cover_name / cover_poster_name from the envelope", async () => {
+    vi.mocked(findAfterglowEntriesByDedupeKey).mockResolvedValue([])
+    vi.mocked(createAfterglowEntry).mockResolvedValue({
+      id: "e-cover",
+      slug: "ingest-test-entry",
+      status: "pending",
+    } as never)
+    const extra = `cover: cover.png
+cover_poster: poster.png
+attachments:
+  - name: cover.png
+    kind: stored
+    repo_path: shots/cover.png
+    size: 100
+    sha256: ${COVER_SHA}
+    external_url: null
+  - name: poster.png
+    kind: stored
+    repo_path: shots/poster.png
+    size: 100
+    sha256: ${POSTER_SHA}
+    external_url: null
+`
+    const res = await ingest(ingestRequest(envelopeRaw(extra)))
+    expect(res.status).toBe(201)
+    expect(createAfterglowEntry).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cover_name: "cover.png",
+        cover_poster_name: "poster.png",
+        // bytes not uploaded yet → attachments list stays empty at ingest
+        attachments: [],
+      }),
+    )
+  })
+
+  test("confirm-attachments drops a cover that downgraded to a pointer", async () => {
+    vi.mocked(getAfterglowEntryById).mockResolvedValue({
+      id: "e1",
+      status: "pending",
+      attachments: [],
+      cover_name: "cover.png",
+      cover_poster_name: "poster.png",
+    } as never)
+    const res = await confirmAttachments(
+      confirmRequest({
+        attachments: [
+          {
+            name: "cover.png",
+            kind: "pointer",
+            repo_path: "shots/cover.png",
+            size: 9000000,
+            sha256: COVER_SHA,
+            external_url: null,
+          },
+        ],
+      }),
+      ctx(),
+    )
+    expect(res.status).toBe(200)
+    expect(updateAfterglowEntry).toHaveBeenCalledWith(
+      "e1",
+      expect.objectContaining({ cover_name: null, cover_poster_name: null }),
+    )
+  })
+
+  test("confirm-attachments keeps a cover that is a verified stored image", async () => {
+    vi.mocked(getAfterglowEntryById).mockResolvedValue({
+      id: "e1",
+      status: "pending",
+      attachments: [],
+      cover_name: "cover.png",
+      cover_poster_name: null,
+    } as never)
+    vi.mocked(getAfterglowObjectInfo).mockResolvedValue({
+      path: `by-hash/${COVER_SHA}/cover.png`,
+      size: 1200,
+      createdAt: null,
+      updatedAt: null,
+    })
+    const res = await confirmAttachments(
+      confirmRequest({
+        attachments: [
+          {
+            name: "cover.png",
+            kind: "stored",
+            repo_path: "shots/cover.png",
+            size: 1,
+            sha256: COVER_SHA,
+            external_url: null,
+          },
+        ],
+      }),
+      ctx(),
+    )
+    expect(res.status).toBe(200)
+    expect(updateAfterglowEntry).toHaveBeenCalledWith(
+      "e1",
+      expect.objectContaining({ cover_name: "cover.png", cover_poster_name: null }),
+    )
+  })
+})

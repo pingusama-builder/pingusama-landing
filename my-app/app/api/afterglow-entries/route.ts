@@ -1,4 +1,5 @@
 import { getPublishedAfterglowEntries, type AfterglowEntry } from "@/lib/db/afterglow"
+import { isCoverImageName } from "@/lib/afterglow/envelope"
 
 // Public read of published 返景 (afterglow) entries.
 // Service-client read with an explicit status='published' filter; the table's
@@ -34,6 +35,22 @@ function safeCommit(value: string | null | undefined): string | null {
 }
 
 export function toPublicShape(entry: AfterglowEntry) {
+  const rawAttachments = Array.isArray(entry.attachments) ? entry.attachments : []
+  // The display face (展示面) only resolves when it names one of the entry's
+  // own STORED image attachments. The optional poster is the still fallback
+  // for animated covers under prefers-reduced-motion.
+  const storedImage = (name: string | null | undefined) =>
+    name
+      ? rawAttachments.find(
+          (a) => a.name === name && a.kind === "stored" && isCoverImageName(a.name),
+        )
+      : undefined
+  const coverAtt = storedImage(entry.cover_name)
+  const posterAtt = coverAtt ? storedImage(entry.cover_poster_name) : undefined
+  const cover = coverAtt
+    ? { name: coverAtt.name, poster: posterAtt ? posterAtt.name : null }
+    : null
+
   return {
     id: entry.id,
     slug: entry.slug,
@@ -54,16 +71,15 @@ export function toPublicShape(entry: AfterglowEntry) {
     promptRef: entry.prompt_ref,
     tags: Array.isArray(entry.tags) ? entry.tags : [],
     bodyHtml: entry.body_html,
-    attachments: (Array.isArray(entry.attachments) ? entry.attachments : []).map(
-      (a) => ({
-        name: a.name,
-        kind: a.kind,
-        repoPath: a.repo_path ?? null,
-        size: a.size ?? 0,
-        sha256: a.sha256 ?? "",
-        externalUrl: safeHttpsUrl(a.external_url),
-      }),
-    ),
+    attachments: rawAttachments.map((a) => ({
+      name: a.name,
+      kind: a.kind,
+      repoPath: a.repo_path ?? null,
+      size: a.size ?? 0,
+      sha256: a.sha256 ?? "",
+      externalUrl: safeHttpsUrl(a.external_url),
+    })),
+    cover,
   }
 }
 

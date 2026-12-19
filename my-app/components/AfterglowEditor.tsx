@@ -42,6 +42,8 @@ const EMPTY_FORM: AfterglowEntryFormData = {
   prompt_ref: "",
   tags: "",
   body_markdown: "",
+  cover_name: "",
+  cover_poster_name: "",
   status: "pending",
   sort_order: "0",
 }
@@ -66,6 +68,8 @@ function entryToForm(entry: AfterglowEntry): AfterglowEntryFormData {
     prompt_ref: entry.prompt_ref ?? "",
     tags: (entry.tags ?? []).join(", "),
     body_markdown: entry.body_markdown,
+    cover_name: entry.cover_name ?? "",
+    cover_poster_name: entry.cover_poster_name ?? "",
     status: entry.status,
     sort_order: String(entry.sort_order ?? 0),
   }
@@ -119,6 +123,10 @@ export default function AfterglowEditor({
 
   const inputCls =
     "px-3 py-2 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--bg-card)] text-[var(--walnut)] focus:outline-none focus:ring-2 focus:ring-[var(--terracotta)]"
+
+  const imageAttachments = (entry?.attachments ?? []).filter(
+    (a) => a.kind === "stored" && /\.(png|jpe?g|webp|gif|svg)$/i.test(a.name),
+  )
 
   return (
     <form
@@ -428,29 +436,78 @@ export default function AfterglowEditor({
         )}
       </div>
 
-      {entry && entry.attachments.length > 0 && (
+      {entry && (
         <div className="detail flex flex-col gap-2">
           <p className="detail-eyebrow">附件 attachments</p>
-          <ul className="text-sm">
-            {entry.attachments.map((a) => (
-              <li key={`${a.sha256}:${a.name}`} className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-xs">{a.name}</span>
-                <span className="text-xs text-[var(--walnut-soft)]">
-                  {a.kind} · {a.size} bytes
-                </span>
-                <a
-                  href={`/api/afterglow/attachments/${entry.id}/${encodeURIComponent(a.name)}`}
-                  target="_blank"
-                  rel="noopener"
-                  className="open-link"
-                >
-                  下載
-                </a>
-              </li>
-            ))}
-          </ul>
+          {entry.attachments.length > 0 ? (
+            <ul className="text-sm">
+              {entry.attachments.map((a) => (
+                <li key={`${a.sha256}:${a.name}`} className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-xs">{a.name}</span>
+                  <span className="text-xs text-[var(--walnut-soft)]">
+                    {a.kind} · {a.size} bytes
+                  </span>
+                  {form.cover_name === a.name && (
+                    <span className="text-xs">★ 展示面</span>
+                  )}
+                  <a
+                    href={`/api/afterglow/attachments/${entry.id}/${encodeURIComponent(a.name)}`}
+                    target="_blank"
+                    rel="noopener"
+                    className="open-link"
+                  >
+                    下載
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-[var(--walnut-soft)]">
+              未有附件（附件由外部 skill 簽名直傳）。
+            </p>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="cover_name" className="text-sm font-semibold">
+                展示面 cover（返景房卡片頂圖）
+              </label>
+              <select
+                id="cover_name"
+                value={form.cover_name}
+                onChange={(e) => update("cover_name", e.target.value)}
+                className={inputCls}
+              >
+                <option value="">— 無（文字優先）—</option>
+                {imageAttachments.map((a) => (
+                  <option key={`${a.sha256}:${a.name}`} value={a.name}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="cover_poster_name" className="text-sm font-semibold">
+                動態 cover 靜止海報（可選）
+              </label>
+              <select
+                id="cover_poster_name"
+                value={form.cover_poster_name}
+                onChange={(e) => update("cover_poster_name", e.target.value)}
+                disabled={!form.cover_name}
+                className={inputCls}
+              >
+                <option value="">— 無 —</option>
+                {imageAttachments.map((a) => (
+                  <option key={`${a.sha256}:${a.name}`} value={a.name}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
           <span className="text-xs text-[var(--walnut-soft)]">
-            附件由外部 skill 簽名直傳；後台只讀展示（admin 可預覽下載）。
+            附件由外部 skill 簽名直傳；後台只讀展示（admin 可預覽下載）。展示面只可以揀已存嘅圖片附件（png / jpg / webp / gif / svg）；海報係 prefers-reduced-motion 時嘅靜態後備。
           </span>
         </div>
       )}

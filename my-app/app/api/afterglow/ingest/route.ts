@@ -119,6 +119,8 @@ export async function POST(req: Request) {
       body_markdown: env.body_markdown,
       body_html: bodyHtml,
       attachments: persistableAttachments,
+      cover_name: env.cover_name,
+      cover_poster_name: env.cover_poster_name,
       status: "pending" as const,
       dedupe_key: env.dedupe_key,
     }

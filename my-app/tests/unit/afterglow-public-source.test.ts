@@ -30,6 +30,8 @@ function makeEntry(overrides: Partial<AfterglowEntry> = {}): AfterglowEntry {
     tags: ["mistral", "rate-limit"],
     body_markdown: "SECRET RAW MARKDOWN",
     body_html: "<p>sanitized body</p>",
+    cover_name: null,
+    cover_poster_name: null,
     attachments: [
       {
         name: "pacing.ts",
@@ -132,5 +134,85 @@ describe("toPublicShape (public 返景 shape)", () => {
     expect(out.attachments[0].externalUrl).toBe(
       "https://github.com/robin/repo/releases/download/v1/video.mp4",
     )
+  })
+})
+
+describe("toPublicShape — display face (cover)", () => {
+  const IMG_SHA = "1".repeat(64)
+  const GIF_SHA = "2".repeat(64)
+  const imageAttachments = [
+    {
+      name: "cover.gif",
+      kind: "stored" as const,
+      repo_path: "shots/cover.gif",
+      size: 2400,
+      sha256: GIF_SHA,
+      external_url: null,
+    },
+    {
+      name: "poster.png",
+      kind: "stored" as const,
+      repo_path: "shots/poster.png",
+      size: 1200,
+      sha256: IMG_SHA,
+      external_url: null,
+    },
+    {
+      name: "notes.md",
+      kind: "stored" as const,
+      repo_path: "notes.md",
+      size: 100,
+      sha256: "3".repeat(64),
+      external_url: null,
+    },
+    {
+      name: "big.png",
+      kind: "pointer" as const,
+      repo_path: "shots/big.png",
+      size: 9000000,
+      sha256: "4".repeat(64),
+      external_url: null,
+    },
+  ]
+
+  test("resolves cover + poster from stored image attachments", () => {
+    const out = toPublicShape(
+      makeEntry({
+        cover_name: "cover.gif",
+        cover_poster_name: "poster.png",
+        attachments: imageAttachments,
+      }),
+    )
+    expect(out.cover).toEqual({ name: "cover.gif", poster: "poster.png" })
+  })
+
+  test("cover without poster → poster null", () => {
+    const out = toPublicShape(
+      makeEntry({ cover_name: "poster.png", attachments: imageAttachments }),
+    )
+    expect(out.cover).toEqual({ name: "poster.png", poster: null })
+  })
+
+  test("missing / non-image / pointer cover resolves to null", () => {
+    for (const coverName of ["gone.png", "notes.md", "big.png"]) {
+      const out = toPublicShape(
+        makeEntry({ cover_name: coverName, attachments: imageAttachments }),
+      )
+      expect(out.cover).toBeNull()
+    }
+    expect(
+      toPublicShape(makeEntry({ cover_name: null, attachments: imageAttachments })).cover,
+    ).toBeNull()
+  })
+
+  test("invalid poster is dropped but the cover still renders", () => {
+    const out = toPublicShape(
+      makeEntry({
+        cover_name: "cover.gif",
+        cover_poster_name: "notes.md",
+        attachments: imageAttachments,
+      }),
+    )
+    expect(out.cover).toEqual({ name: "cover.gif", poster: null })
   })
 })

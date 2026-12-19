@@ -550,6 +550,86 @@
       color: #e4decb;
     }
 
+    /* 展示面 cover — the display face of a visual crystal */
+    .entry-cover {
+      display: block;
+      margin: 2px 0 14px 14px;
+      padding: 0;
+      width: calc(100% - 14px);
+      aspect-ratio: 16 / 10;
+      border: 1px solid var(--sun-edge);
+      border-radius: 4px;
+      overflow: hidden;
+      background: rgba(7, 14, 11, 0.6);
+      box-shadow:
+        0 0 0 1px rgba(229, 190, 125, 0.06),
+        0 10px 28px rgba(0, 0, 0, 0.42),
+        0 0 22px rgba(229, 190, 125, 0.08);
+      cursor: zoom-in;
+      position: relative;
+    }
+    .entry-cover img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      transition: transform 0.25s ease;
+    }
+    .entry-cover:hover img { transform: scale(1.015); }
+    .entry-cover:focus-visible {
+      outline: 2px solid var(--afterglow-bright);
+      outline-offset: 3px;
+    }
+    .entry-cover .cover-hint {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      font-family: "VT323", monospace;
+      font-size: 0.85rem;
+      letter-spacing: 0.05em;
+      color: var(--afterglow-bright);
+      background: rgba(8, 16, 13, 0.74);
+      border: 1px solid var(--sun-edge);
+      border-radius: 3px;
+      padding: 1px 7px;
+      pointer-events: none;
+      opacity: 0.85;
+    }
+    .entry-cover:hover .cover-hint { opacity: 1; }
+
+    .lightbox {
+      background: rgba(8, 16, 13, 0.96);
+      border: 1px solid var(--sun-edge);
+      border-radius: 6px;
+      padding: 12px;
+      max-width: min(94vw, 1180px);
+      max-height: 92vh;
+      box-shadow: var(--shadow-woods);
+      color: var(--paper);
+    }
+    .lightbox::backdrop {
+      background: rgba(0, 0, 0, 0.74);
+      backdrop-filter: blur(2px);
+    }
+    .lightbox img {
+      display: block;
+      max-width: 100%;
+      max-height: calc(92vh - 64px);
+      margin: 0 auto;
+      border-radius: 3px;
+    }
+    .lightbox-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 8px;
+      font-family: "VT323", monospace;
+      font-size: 1rem;
+      color: var(--paper-dim);
+    }
+
     .artifacts {
       display: grid;
       gap: 8px;
@@ -678,6 +758,7 @@
       .entry { padding: 17px 15px 13px; }
       .summary, .meta { padding-left: 10px; }
       .hold-note { margin-left: 10px; }
+      .entry-cover { margin-left: 10px; width: calc(100% - 10px); }
     }
   </style>
 </head>
@@ -741,6 +822,14 @@
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog class="lightbox" id="lightbox" aria-label="展示面放大">
+    <img id="lightboxImg" alt="" />
+    <div class="lightbox-bar">
+      <span id="lightboxCap"></span>
+      <button type="button" class="btn dim" id="lightboxClose">關閉 ✕</button>
+    </div>
+  </dialog>
 
   <script>
     (function () {
@@ -896,6 +985,32 @@
         return '<div class="artifacts">' + cards + "</div>";
       }
 
+      function isCoverImageName(name) {
+        return typeof name === "string" && /\.(png|jpe?g|webp|gif|svg)$/i.test(name);
+      }
+
+      function coverHref(e, name) {
+        return "/api/afterglow/attachments/" + encodeURIComponent(e.id) +
+          "/" + encodeURIComponent(name);
+      }
+
+      function prefersReducedMotion() {
+        return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      }
+
+      function renderCover(e) {
+        var c = e.cover;
+        if (!c || !isCoverImageName(c.name)) return "";
+        var display = (prefersReducedMotion() && isCoverImageName(c.poster)) ? c.poster : c.name;
+        var src = coverHref(e, display);
+        var alt = esc(e.title) + " 展示面";
+        return '<button type="button" class="entry-cover" data-full="' + esc(coverHref(e, c.name)) +
+          '" data-alt="' + alt + '" aria-label="放大展示面：' + esc(e.title) + '">' +
+          '<img src="' + esc(src) + '" alt="' + alt + '" loading="lazy" decoding="async" />' +
+          '<span class="cover-hint" aria-hidden="true">點擊放大 ⤢</span>' +
+          "</button>";
+      }
+
       function renderEntry(e) {
         var k = KIND[e.kind] || KIND.note;
         var h = HOLD[e.holdType] || HOLD.settled;
@@ -932,6 +1047,7 @@
               '<span class="seal" title="' + esc(k.hint) + '">' + esc(k.seal) + "</span>" +
             "</div>" +
           "</div>" +
+          renderCover(e) +
           '<p class="summary">' + esc(e.summary) + "</p>" +
           holdNoteHtml +
           '<div class="meta">' +
@@ -954,6 +1070,23 @@
             "</div>" +
           "</details>" +
         "</article>";
+      }
+
+      // The crystal body often repeats the entry title as its opening <h1>
+      // (skill-drafted markdown). Drop that duplicate heading so the card
+      // doesn't read the title twice. Text is compared via textContent.
+      function stripDuplicateTitle(root) {
+        var articles = root.querySelectorAll("article.entry");
+        for (var i = 0; i < articles.length; i++) {
+          var article = articles[i];
+          var body = article.querySelector(".crystal-body");
+          var h1 = body && body.querySelector("h1");
+          if (!h1 || h1.previousElementSibling) continue;
+          var h2 = article.querySelector(".topic");
+          if (h2 && h1.textContent.trim() === h2.textContent.trim()) {
+            h1.parentNode.removeChild(h1);
+          }
+        }
       }
 
       // Wrap server-rendered <pre><code> blocks in the approved code-box chrome
@@ -1026,10 +1159,31 @@
         } else {
           listEl.innerHTML = list.map(renderEntry).join("");
         }
+        stripDuplicateTitle(listEl);
         enhanceCodeBlocks(listEl);
       }
 
       document.addEventListener("click", function (ev) {
+        var coverBtn = ev.target.closest ? ev.target.closest("button.entry-cover") : null;
+        if (coverBtn && coverBtn.dataset.full) {
+          var dlg = $("#lightbox");
+          var img = $("#lightboxImg");
+          img.src = coverBtn.dataset.full;
+          img.alt = coverBtn.dataset.alt || "";
+          $("#lightboxCap").textContent = coverBtn.dataset.alt || "";
+          if (dlg && dlg.showModal) dlg.showModal();
+          else window.open(coverBtn.dataset.full, "_blank", "noopener");
+          return;
+        }
+        if (ev.target && ev.target.id === "lightboxClose") {
+          var d = $("#lightbox");
+          if (d && d.close) d.close();
+          return;
+        }
+        if (ev.target && ev.target.id === "lightbox") {
+          if (ev.target.close) ev.target.close();
+          return;
+        }
         var target = ev.target.closest("[data-hold],[data-place],[data-kind]");
         if (!target) return;
 

@@ -81,6 +81,8 @@ async function main() {
        body_markdown text NOT NULL DEFAULT '',
        body_html text NOT NULL DEFAULT '',
        attachments jsonb NOT NULL DEFAULT '[]'::jsonb,
+       cover_name text,
+       cover_poster_name text,
        status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'published', 'archived')),
        sort_order integer NOT NULL DEFAULT 0,
        dedupe_key text NOT NULL,

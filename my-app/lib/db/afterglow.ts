@@ -45,6 +45,8 @@ export interface AfterglowEntry {
   body_markdown: string
   body_html: string
   attachments: AfterglowAttachment[]
+  cover_name: string | null
+  cover_poster_name: string | null
   status: AfterglowStatus
   sort_order: number
   dedupe_key: string
@@ -75,6 +77,8 @@ function normalizeRow(row: AfterglowEntry | null): AfterglowEntry | null {
     ...row,
     attachments: Array.isArray(row.attachments) ? row.attachments : [],
     tags: Array.isArray(row.tags) ? row.tags : [],
+    cover_name: typeof row.cover_name === "string" ? row.cover_name : null,
+    cover_poster_name: typeof row.cover_poster_name === "string" ? row.cover_poster_name : null,
   }
 }
 

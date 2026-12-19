@@ -4,7 +4,9 @@ import {
   MAX_ENTRY_ATTACHMENT_BYTES,
   MAX_TOTAL_STORAGE_BYTES,
   attachmentStoragePath,
+  isCoverImageName,
   validateAttachmentList,
+  type ParsedAttachment,
 } from "@/lib/afterglow/envelope"
 import {
   checkRateLimit,
@@ -73,7 +75,7 @@ export async function POST(
     }
 
     // Verify existence + ACTUAL object metadata size for stored attachments.
-    const verified = []
+    const verified: ParsedAttachment[] = []
     let realStoredBytes = 0
     for (const att of attachments) {
       if (att.kind !== "stored") {
@@ -132,8 +134,23 @@ export async function POST(
       )
     }
 
+    // Reconcile the display-face (cover) selection with the REAL verified
+    // attachment list: if the chosen cover was downgraded to a pointer or
+    // failed to upload, drop the reference so the public room falls back to
+    // the text layout instead of rendering a broken image.
+    const coverOk = (name: string | null): boolean =>
+      !!name &&
+      verified.some(
+        (a) => a.name === name && a.kind === "stored" && isCoverImageName(a.name),
+      )
+    const coverName = coverOk(entry.cover_name) ? entry.cover_name : null
+    const coverPosterName =
+      coverName && coverOk(entry.cover_poster_name) ? entry.cover_poster_name : null
+
     await updateAfterglowEntry(id, {
       attachments: verified,
+      cover_name: coverName,
+      cover_poster_name: coverPosterName,
       updated_at: new Date().toISOString(),
     })
     await recordWrite("confirm-attachments")

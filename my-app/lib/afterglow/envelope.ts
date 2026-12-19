@@ -52,8 +52,14 @@ export const ATTACHMENT_SUFFIX_ALLOWLIST = [
   ".png",
   ".webp",
   ".jpg",
+  ".gif",
   ".pdf",
 ] as const
+
+// Display-face (cover) images: a subset of the attachment allowlist that can
+// be rendered inline in an <img> on the public 返景 room (browsers never run
+// scripts inside <img src> for SVG either).
+export const COVER_SUFFIX_ALLOWLIST = [".png", ".jpg", ".webp", ".gif", ".svg"] as const
 
 export class EnvelopeError extends Error {
   constructor(message: string) {
@@ -92,6 +98,11 @@ export function assertNoSecrets(text: string): void {
 export function isAllowedAttachmentName(name: string): boolean {
   const lower = name.toLowerCase()
   return ATTACHMENT_SUFFIX_ALLOWLIST.some((s) => lower.endsWith(s))
+}
+
+export function isCoverImageName(name: string): boolean {
+  const lower = name.toLowerCase()
+  return COVER_SUFFIX_ALLOWLIST.some((s) => lower.endsWith(s))
 }
 
 export function isSafeAttachmentName(name: string): boolean {
@@ -143,6 +154,8 @@ export interface ParsedAfterglowEnvelope {
   tags: string[]
   body_markdown: string
   attachments: ParsedAttachment[]
+  cover_name: string | null
+  cover_poster_name: string | null
   // Always "pending" — frontmatter cannot influence review status.
   status: "pending"
   dedupe_key: string
@@ -282,6 +295,38 @@ export function validateAttachmentList(raw: unknown): ParsedAttachment[] {
   return out
 }
 
+/**
+ * A cover (展示面) must name one of the entry's own STORED attachments and be
+ * an image suffix. `cover_poster` is an optional still image used under
+ * prefers-reduced-motion when the cover itself is animated (GIF/animated WebP).
+ */
+export function validateCoverNames(
+  attachments: ReadonlyArray<{ name: string; kind: string }>,
+  coverName: string | null,
+  coverPosterName: string | null,
+): void {
+  if (!coverName) {
+    if (coverPosterName) {
+      throw new EnvelopeError("cover_poster requires a cover")
+    }
+    return
+  }
+  const check = (name: string, label: string) => {
+    const att = attachments.find((a) => a.name === name)
+    if (!att) throw new EnvelopeError(`${label} "${name}" must match an attachment`)
+    if (att.kind !== "stored") {
+      throw new EnvelopeError(`${label} "${name}" must be a stored attachment`)
+    }
+    if (!isCoverImageName(name)) {
+      throw new EnvelopeError(
+        `${label} "${name}" must be an image (${COVER_SUFFIX_ALLOWLIST.join(" ")})`,
+      )
+    }
+  }
+  check(coverName, "cover")
+  if (coverPosterName) check(coverPosterName, "cover_poster")
+}
+
 function parseTags(raw: unknown): string[] {
   if (raw == null) return []
   if (!Array.isArray(raw)) throw new EnvelopeError("tags must be a list")
@@ -395,6 +440,13 @@ export function parseAfterglowEnvelope(raw: string): ParsedAfterglowEnvelope {
 
   const tags = parseTags(data.tags)
   const attachments = validateAttachmentList(data.attachments)
+  const coverName = trimStr(data.cover) || null
+  const coverPosterName = trimStr(data.cover_poster) || null
+  if (coverName && cpLen(coverName) > 200) throw new EnvelopeError("cover name too long")
+  if (coverPosterName && cpLen(coverPosterName) > 200) {
+    throw new EnvelopeError("cover_poster name too long")
+  }
+  validateCoverNames(attachments, coverName, coverPosterName)
 
   const bodyMarkdown = (parsed.content ?? "").trim()
   if (Buffer.byteLength(bodyMarkdown, "utf8") > MAX_ENVELOPE_BYTES) {
@@ -420,6 +472,8 @@ export function parseAfterglowEnvelope(raw: string): ParsedAfterglowEnvelope {
     tags,
     body_markdown: bodyMarkdown,
     attachments,
+    cover_name: coverName,
+    cover_poster_name: coverPosterName,
     // Frontmatter `status` is deliberately ignored: external ingest is always
     // created/updated as pending for admin review.
     status: "pending",

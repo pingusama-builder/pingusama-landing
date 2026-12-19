@@ -213,3 +213,93 @@ attachments:
     ).toThrow(/5 MB/)
   })
 })
+
+describe("afterglow envelope cover (展示面)", () => {
+  const IMG_SHA = "a1".repeat(32)
+  const GIF_SHA = "b2".repeat(32)
+
+  function coverEnvelope(extra: string): string {
+    const fm = `afterglow: 1
+title: Concept cards
+kind: code
+summary: visual prototype
+hold:
+  type: settled
+project:
+  name: demo
+git:
+  version: v1
+date: 2026-12-13T21:40:00+08:00
+attachments:
+  - name: cover.png
+    kind: stored
+    repo_path: shots/cover.png
+    size: 1200
+    sha256: ${IMG_SHA}
+    external_url: null
+  - name: cover.gif
+    kind: stored
+    repo_path: shots/cover.gif
+    size: 2400
+    sha256: ${GIF_SHA}
+    external_url: null
+  - name: notes.md
+    kind: stored
+    repo_path: notes.md
+    size: 100
+    sha256: ${"c3".repeat(32)}
+    external_url: null
+  - name: big.png
+    kind: pointer
+    repo_path: shots/big.png
+    size: 9000000
+    sha256: ${"d4".repeat(32)}
+    external_url: null
+${extra}`
+    return `---\n${fm}\n---\n\nBody.\n`
+  }
+
+  test("accepts a stored image cover + optional poster, and .gif attachments", () => {
+    const env = parseAfterglowEnvelope(
+      coverEnvelope(`cover: cover.gif
+cover_poster: cover.png
+`),
+    )
+    expect(env.cover_name).toBe("cover.gif")
+    expect(env.cover_poster_name).toBe("cover.png")
+    expect(env.attachments.map((a) => a.name)).toContain("cover.gif")
+  })
+
+  test("no cover → both null", () => {
+    const env = parseAfterglowEnvelope(coverEnvelope(""))
+    expect(env.cover_name).toBeNull()
+    expect(env.cover_poster_name).toBeNull()
+  })
+
+  test("rejects a cover that is not one of the attachments", () => {
+    expect(() => parseAfterglowEnvelope(coverEnvelope("cover: missing.png\n"))).toThrow(
+      /must match an attachment/,
+    )
+  })
+
+  test("rejects a non-image attachment as cover", () => {
+    expect(() => parseAfterglowEnvelope(coverEnvelope("cover: notes.md\n"))).toThrow(
+      /must be an image/,
+    )
+  })
+
+  test("rejects a pointer attachment as cover", () => {
+    expect(() => parseAfterglowEnvelope(coverEnvelope("cover: big.png\n"))).toThrow(
+      /must be a stored attachment/,
+    )
+  })
+
+  test("rejects a poster without a cover, or an invalid poster", () => {
+    expect(() => parseAfterglowEnvelope(coverEnvelope("cover_poster: cover.png\n"))).toThrow(
+      /cover_poster requires a cover/,
+    )
+    expect(() =>
+      parseAfterglowEnvelope(coverEnvelope("cover: cover.png\ncover_poster: notes.md\n")),
+    ).toThrow(/must be an image/)
+  })
+})

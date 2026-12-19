@@ -22,6 +22,7 @@ import {
   computeDedupeKey,
   normalizeProjectRemote,
   projectSlugify,
+  validateCoverNames,
 } from "@/lib/afterglow/envelope"
 import { renderAfterglowBodyHtml } from "@/lib/afterglow/render"
 import { sha256Hex } from "@/lib/afterglow/http"
@@ -71,6 +72,8 @@ export type AfterglowEntryFormData = {
   prompt_ref: string
   tags: string
   body_markdown: string
+  cover_name: string
+  cover_poster_name: string
   status: AfterglowStatus
   sort_order: string
 }
@@ -134,11 +137,20 @@ export async function saveAfterglowEntryAction(
 
     const existingSlugs = new Set(await getAfterglowSlugs())
     let currentSlug: string | undefined
+    let currentAttachments: AfterglowEntry["attachments"] = []
     if (existingId) {
       const current = await getAfterglowEntryById(existingId)
       currentSlug = current?.slug
+      currentAttachments = current?.attachments ?? []
       existingSlugs.delete(currentSlug ?? "")
     }
+
+    // 展示面 (cover): optional; must be one of this entry's stored image
+    // attachments. The public room simply omits the image when cover_name is
+    // null, so existing entries keep the text-first layout untouched.
+    const coverName = formData.cover_name?.trim() || null
+    const coverPosterName = formData.cover_poster_name?.trim() || null
+    validateCoverNames(currentAttachments, coverName, coverPosterName)
     const slug = existingId && formData.slug.trim() === currentSlug
       ? currentSlug!
       : resolveSlug(title, formData.slug, existingSlugs, currentSlug)
@@ -163,6 +175,8 @@ export async function saveAfterglowEntryAction(
       tags,
       body_markdown: formData.body_markdown,
       body_html: bodyHtml,
+      cover_name: coverName,
+      cover_poster_name: coverPosterName,
       status: formData.status,
       sort_order: Number.parseInt(formData.sort_order, 10) || 0,
       dedupe_key: computeDedupeKey({ projectSlug, gitCommit, title }),

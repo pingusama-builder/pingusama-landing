@@ -81,6 +81,19 @@ describe("返景 afterglow — public room", () => {
     expect(afterglowHtml).toContain("此境未有帖。")
     expect(afterglowHtml).toContain("帖載入失敗：")
   })
+
+  test("renders the display face (cover) via the attachment route, escaped, with lightbox + reduced-motion poster", () => {
+    expect(afterglowHtml).toContain("function renderCover(e)")
+    expect(afterglowHtml).toContain("renderCover(e) +")
+    expect(afterglowHtml).toContain("function isCoverImageName(name)")
+    expect(afterglowHtml).toContain('class="entry-cover"')
+    expect(afterglowHtml).toContain("/api/afterglow/attachments/")
+    expect(afterglowHtml).toContain("prefers-reduced-motion: reduce")
+    expect(afterglowHtml).toContain('id="lightbox"')
+    expect(afterglowHtml).toContain("esc(coverHref(e, c.name))")
+    // duplicate leading h1 (same as title) is stripped client-side
+    expect(afterglowHtml).toContain("function stripDuplicateTitle(root)")
+  })
 })
 
 describe("返景 afterglow — wiring, rewrite & reciprocal link", () => {
@@ -101,6 +114,16 @@ describe("返景 afterglow — wiring, rewrite & reciprocal link", () => {
     expect(tinkerHtml).toContain("flame-flicker")
     expect(tinkerHtml).toContain("prefers-reduced-motion: reduce")
     expect(tinkerHtml).toContain('var ENTRIES_URL = "/api/tinker-entries"')
+  })
+
+  test("admin editor exposes the cover picker and the save action validates cover names", () => {
+    const editor = read("components/AfterglowEditor.tsx")
+    expect(editor).toContain('id="cover_name"')
+    expect(editor).toContain('id="cover_poster_name"')
+    expect(editor).toContain("展示面 cover")
+    const actions = read("app/admin/afterglow/actions.ts")
+    expect(actions).toContain("validateCoverNames")
+    expect(actions).toContain("cover_name: coverName")
   })
 
   test("AdminHeader links to /admin/afterglow", () => {
