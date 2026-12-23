@@ -566,7 +566,7 @@ export default function ChatUI({ initialThreads }: { initialThreads: ThreadSumma
               disabled={streaming || !activeId}
               aria-haspopup="menu"
               aria-expanded={modelMenuOpen}
-              title="Change the Mistral model for this thread"
+              title="Change the model for this thread"
             >
               Model: {modelPref === "auto" ? `auto → ${liveModel ?? "medium"}` : modelPref}
             </button>
@@ -653,7 +653,7 @@ export default function ChatUI({ initialThreads }: { initialThreads: ThreadSumma
                 <div className="chat-msg-role">
                   {m.role === "user" ? "you" : "companion"}
                   {m.role === "assistant" && m.model && (
-                    <span className="chat-msg-model"> · {m.model.replace("mistral-", "").replace("-latest", "")}</span>
+                    <span className="chat-msg-model"> · {m.model}</span>
                   )}
                 </div>
                 <div className="chat-msg-body">

@@ -170,7 +170,7 @@ describe("debugLogToMarkdown — source snippet rendering (round 3)", () => {
             availableToAssistantMessage: true,
             runs: [
               {
-                via: "pipeline", mode: "auto", decision: "search", decisionVia: "mistral-small",
+                via: "pipeline", mode: "auto", decision: "search", decisionVia: "small-model",
                 queries: ["Fan Zhendong 2026"], subject: "Fan Zhendong", subjectMatch: true, guard: "none",
                 sources: [
                   { url: "https://chinadaily.com/x", title: "China Daily", snippet: "Fan Zhendong\n  will   miss the next\nrounds.", readFull: false },
@@ -205,7 +205,7 @@ describe("debugLogToMarkdown — source snippet rendering (round 3)", () => {
             availableToAssistantMessage: true,
             runs: [
               {
-                via: "pipeline", mode: "auto", decision: "search", decisionVia: "mistral-small",
+                via: "pipeline", mode: "auto", decision: "search", decisionVia: "small-model",
                 queries: ["x"], subject: "x", subjectMatch: true, guard: "none",
                 sources: [
                   { url: "https://example.com/a", title: "A", snippet: "   \n\t  ", readFull: false },
@@ -242,7 +242,7 @@ describe("debugLogToMarkdown — source snippet rendering (round 3)", () => {
             availableToAssistantMessage: true,
             runs: [
               {
-                via: "pipeline", mode: "auto", decision: "search", decisionVia: "mistral-small",
+                via: "pipeline", mode: "auto", decision: "search", decisionVia: "small-model",
                 queries: ["x"], subject: "x", subjectMatch: true, guard: "none",
                 sources: [{ url: "https://example.com/long", title: "Long", snippet: long, readFull: false }],
                 pages: [], evidenceInjected: "", evidenceChars: 0,

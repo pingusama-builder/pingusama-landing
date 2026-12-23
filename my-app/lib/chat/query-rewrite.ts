@@ -14,11 +14,11 @@
 // explicitly ("Dan Koe AI 2025 2026"), and to extract the subject proper name
 // so the route can run the subject-presence guard in tavily-search.ts.
 //
-// Pure parsing helper + env-free; the Mistral call reuses the shared client.
+// Pure parsing helper + env-free; the Vertex call reuses the shared client.
 // Never blocks a turn: on any failure it falls back to { query: message,
 // subject: null } and the route proceeds as it did before this module existed.
 
-import { mistralTurn } from "@/lib/chat/mistral"
+import { vertexTurn } from "@/lib/chat/vertex"
 import { MODEL_TIERS } from "@/lib/chat/models"
 import type { ChatMessageRow } from "@/lib/db/chat"
 
@@ -37,7 +37,7 @@ const MAX_SUBJECT_CHARS = 80
 /** Build a compact oldest→newest conversation digest from prior rows (user +
  * assistant text only). Tool rows and tool_calls are dropped: the rewrite only
  * needs the conversational subject, and passing lone tool messages would also
- * violate the Mistral API (a tool message must follow an assistant tool_call). */
+ * confuse the model history (a tool response must follow its functionCall). */
 function conversationDigest(priorRows: ChatMessageRow[]): string {
   const rows = priorRows.slice(-MAX_HISTORY_TURNS * 2)
   const lines: string[] = []
@@ -54,9 +54,7 @@ function conversationDigest(priorRows: ChatMessageRow[]): string {
 /** Extract the first {...} JSON object from a model reply that may wrap it in
  * prose or ```json fences. Returns null if no valid object is found. Pure.
  *
- * This is the MECHANICAL GUARD for the non-reasoning substrate (mistral-small-
- * latest: 0 thinking chunks, echoes as itself — see llm-substrate-tuning/
- * references/mistral.md). On a non-reasoning model the prompt clause "output
+ * This is the MECHANICAL GUARD for the model substrate: the prompt clause "output
  * JSON only, no fences" is probabilistic — the model will sometimes wrap the
  * object in fences or surround it with prose. We do NOT rely on that clause
  * holding; this parser recovers the JSON regardless. If it ever fails to find
@@ -145,7 +143,7 @@ export async function rewriteSearchQueries(
     : `Current message:\n${message}\n\nReturn the JSON.`
 
   try {
-    const acc = await mistralTurn({
+    const acc = await vertexTurn({
       model: MODEL_TIERS.small,
       messages: [
         { role: "system", content: REWRITE_SYSTEM },

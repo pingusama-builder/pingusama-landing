@@ -55,11 +55,11 @@ import {
   type ModelPreference,
 } from "@/lib/chat/models"
 import {
-  mistralStream,
+  vertexStream,
   reasoningEffortForModel,
-  type MistralMessage,
-} from "@/lib/chat/mistral"
-import { rowToMistral } from "@/lib/chat/messages"
+  type LLMMessage,
+} from "@/lib/chat/vertex"
+import { rowToLLM } from "@/lib/chat/messages"
 
 // ── Interface (the test surface) ────────────────────────────────────────────
 
@@ -129,7 +129,7 @@ const WEB_BUDGET_SNIPPETS = 4000
 const WEB_BUDGET_PAGES = 8000
 
 // Soft deadline guarding Vercel Hobby's 60s maxDuration. The signal propagates
-// to mistralStream; on abort the partial answer is persisted (graceful degrade).
+// to vertexStream; on abort the partial answer is persisted (graceful degrade).
 const SOFT_DEADLINE_MS = 55_000
 
 // Scope label appended to the system prompt on a declined (stay) resume turn,
@@ -161,7 +161,7 @@ function snapshotWebResearchAudit(runs: WebResearchRun[]): WebResearchAudit | nu
 }
 
 // A push-based event stream: the turn producer pushes TurnEvents (including
-// from inside the mistralStream onContent callback, preserving live token
+// from inside the vertexStream onContent callback, preserving live token
 // streaming); the route consumes them as an AsyncIterable. Unlike a pull-based
 // async generator, the producer can emit from a nested callback, which is
 // exactly what live content streaming requires.
@@ -349,7 +349,7 @@ export async function runChatTurn(input: TurnInput): Promise<TurnResult> {
     recallMemories({ limit: 40 }),
     getMessages(threadId),
   ])
-  const history = historyRows.map(rowToMistral).filter((m): m is MistralMessage => m !== null)
+  const history = historyRows.map(rowToLLM).filter((m): m is LLMMessage => m !== null)
 
   // ── Web decision + the suggestion short-circuit ─────────────────────────
   // on → force search (unless the Tavily key is missing). auto → run the
@@ -435,7 +435,7 @@ export async function runChatTurn(input: TurnInput): Promise<TurnResult> {
     : buildSystemPrompt({ siteContext, memories, postUnderDiscussion })
 
   // Hand off to the streaming producer. It pushes events (including live
-  // content deltas from inside the mistralStream onContent callback) to the
+  // content deltas from inside the vertexStream onContent callback) to the
   // event stream the route consumes as an AsyncIterable.
   const { events, push, close } = createEventStream()
   void runChatTurnProducer(
@@ -462,7 +462,7 @@ export async function runChatTurn(input: TurnInput): Promise<TurnResult> {
 type StreamCtx = {
   threadId: string
   message: string
-  history: MistralMessage[]
+  history: LLMMessage[]
   historyRows: ChatMessageRow[]
   webMode: "auto" | "on" | "off"
   webTurn: boolean
@@ -476,7 +476,7 @@ type StreamCtx = {
 
 // The streaming producer. Runs detached alongside the route's consumer of the
 // event stream. Pushes TurnEvents (including live content deltas from the
-// mistralStream onContent callback) and closes the stream when the turn ends.
+// vertexStream onContent callback) and closes the stream when the turn ends.
 async function runChatTurnProducer(ctx: StreamCtx, push: (e: TurnEvent) => void, close: () => void): Promise<void> {
   // 55s soft-deadline AbortController (cleared on stream close).
   const deadlineController = new AbortController()
@@ -487,7 +487,7 @@ async function runChatTurnProducer(ctx: StreamCtx, push: (e: TurnEvent) => void,
   // pushes a tool run (via ToolContext). Each assistant appendMessage
   // snapshots the runs accumulated so far → capture-by-model-call-visibility.
   // Read-only debug material — never reaches save_memory, never fed back to
-  // Mistral (rowToMistral maps only role/content/tool_calls; the web_research
+  // the model (rowToLLM maps only role/content/tool_calls; the web_research
   // jsonb column is invisible to it).
   const webAuditRuns: WebResearchRun[] = []
   let lastContent = ""
@@ -541,8 +541,8 @@ async function runChatTurnProducer(ctx: StreamCtx, push: (e: TurnEvent) => void,
     // ── Co-adaptive effort + budget (web turns) ───────────────────────
     // guard/empty → low + 1500; snippets → medium + 4000; full pages →
     // high + 8000. reasoning_effort is sent only when the resolved large
-    // model is reasoning-capable (env pins mistral-medium-3-5); on a
-    // non-reasoning large model the effort is dropped (it would reject it).
+    // model supports thinking levels (Vertex Gemini); the effort becomes the
+    // request's thinkingLevel.
     const subjectMatch =
       merged.sources.length === 0 || subjectInSources(merged, webSubject)
     let effort: string | undefined
@@ -624,7 +624,7 @@ async function runChatTurnProducer(ctx: StreamCtx, push: (e: TurnEvent) => void,
     const systemPrompt = webEvidence
       ? `${ctx.baseSystemPrompt}\n\n${webEvidence}\n\n[REMINDER] The PUBLIC WEB EVIDENCE block above is temporary external evidence for this turn only. It is not Robin's memory, not website content, and not a reason to write memory. The READ IN FULL section is the actual text of the top source(s) — cite it by URL when you use it. If the block states the sources do not mention a subject, do NOT attribute claims to that subject — tell the user you could not confirm from the web. Site context and durable memory remain authoritative for the site; the web block is only for external facts the user asked about.`
       : ctx.baseSystemPrompt
-    const mistralMessages: MistralMessage[] = [
+    const llmMessages: LLMMessage[] = [
       { role: "system", content: systemPrompt },
       ...ctx.history.slice(0, -1),
       { role: "user", content: ctx.message },
@@ -653,12 +653,12 @@ async function runChatTurnProducer(ctx: StreamCtx, push: (e: TurnEvent) => void,
 
       // Per-turn reasoning accumulator. onReasoning is a SEPARATE channel
       // from onContent — the trace is captured here for the debug log only
-      // and NEVER streamed to the author SSE (extractTextContent already
-      // strips thinking from acc.content; onContent carries text only).
+      // and NEVER streamed to the author SSE (the Vertex parser routes thought
+      // parts to onReasoning and keeps acc.content text-only).
       let turnReasoning = ""
       // Stream this turn's content to the client as it arrives.
-      const acc = await mistralStream({
-        messages: mistralMessages,
+      const acc = await vertexStream({
+        messages: llmMessages,
         tools: CHAT_TOOLS,
         model: ctx.modelId,
         maxTokens: ctx.webTurn ? webMaxTokens : isFinalGuess ? BASE_FINAL_MAX_TOKENS : BASE_MAX_TOKENS,
@@ -702,7 +702,7 @@ async function runChatTurnProducer(ctx: StreamCtx, push: (e: TurnEvent) => void,
       }
 
       // Append the assistant tool-call message to the running history.
-      mistralMessages.push({
+      llmMessages.push({
         role: "assistant",
         content: acc.content || null,
         tool_calls: acc.tool_calls,
@@ -729,7 +729,7 @@ async function runChatTurnProducer(ctx: StreamCtx, push: (e: TurnEvent) => void,
           content: result.content,
           toolCalls: { tool_call_id: call.id, name: call.function.name },
         })
-        mistralMessages.push({
+        llmMessages.push({
           role: "tool",
           content: result.content,
           tool_call_id: call.id,

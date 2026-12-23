@@ -6,7 +6,7 @@ import {
   assertWritingPrefName,
   type MemoryType,
 } from "@/lib/db/chat"
-import type { MistralTool } from "@/lib/chat/mistral"
+import type { LLMTool } from "@/lib/chat/vertex"
 import {
   draftRevision,
   findOccurrences,
@@ -18,7 +18,7 @@ import {
 // ── The companion's NARROW tool surface ─────────────────────────────────
 // Three tools only. The shared executeToolCall still knows refresh_awareness/
 // read_code/save_memory/update_memory/delete_memory — so filtering the tool
-// DEFINITIONS sent to Mistral is NOT a security boundary. The real boundary is
+// DEFINITIONS sent to the model is NOT a security boundary. The real boundary is
 // the deny-by-default COMPANION_ALLOWED set: executeCompanionToolCall refuses
 // anything not in it, so prompt injection in the draft cannot reach those tools.
 
@@ -47,7 +47,7 @@ export const COMPANION_ALLOWED = new Set([
   "set_model",
 ])
 
-export const COMPANION_TOOLS: MistralTool[] = [
+export const COMPANION_TOOLS: LLMTool[] = [
   {
     type: "function",
     function: {
@@ -108,7 +108,7 @@ export const COMPANION_TOOLS: MistralTool[] = [
     function: {
       name: "set_model",
       description:
-        "Switch which Mistral model answers this companion thread. tier: small (quick), medium (balanced), large (strongest for a full review), or auto. scope: 'persistent' (from now on, this thread) or 'turn' (just the next response). This only changes the answering model — it cannot edit the post.",
+        "Switch which model answers this companion thread. tier: small (quick), medium (balanced), large (strongest for a full review), or auto. scope: 'persistent' (from now on, this thread) or 'turn' (just the next response). This only changes the answering model — it cannot edit the post.",
       parameters: {
         type: "object",
         properties: {
@@ -131,7 +131,7 @@ export const COMPANION_TOOLS: MistralTool[] = [
 // into — assessment lives inside the call. Fiction mode offers ONLY this tool
 // (no propose_edit), so there is no separate edit path to loophole through.
 // Pure (no DB, no import) — reuses the same validation rules as executeProposal.
-export const FICTION_REVIEW_TOOL: MistralTool = {
+export const FICTION_REVIEW_TOOL: LLMTool = {
   type: "function",
   function: {
     name: "submit_fiction_review",
@@ -165,7 +165,7 @@ export const FICTION_REVIEW_TOOL: MistralTool = {
 /** Fiction mode gets the structured terminal only (no propose_edit — the review
  * is ONE call, so there is no separate edit path to loophole through). Other
  * modes keep the existing blog tool set. */
-export function companionToolsFor(reviewMode: string | undefined): MistralTool[] {
+export function companionToolsFor(reviewMode: string | undefined): LLMTool[] {
   if (reviewMode === "fiction") {
     return [
       FICTION_REVIEW_TOOL,

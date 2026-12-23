@@ -6,14 +6,14 @@
 //
 // SECURITY: this module imports only saveMemory (guarded), read-only
 // getMessages/listAllMemories/recallMemories, assertions
-// (assertMemoryInput/assertPersonalName), touchInferredAt, and mistralTurn.
-// NO site-write function is ever imported. Both Mistral passes are pure text
-// calls with NO tools, so the inference LLM has less reach than the chat LLM.
-// A prompt-injected transcript can at worst produce a memory whose text
+// (assertMemoryInput/assertPersonalName), touchInferredAt, and vertexTurn.
+// NO site-write function is ever imported. Both Vertex Gemini passes are pure
+// text calls with NO tools, so the inference LLM has less reach than the chat
+// LLM. A prompt-injected transcript can at worst produce a memory whose text
 // content is odd — it still cannot name site:* (assertPersonalName rejects)
 // and has zero site-write capability.
 
-import { mistralTurn } from "@/lib/chat/mistral"
+import { vertexTurn } from "@/lib/chat/vertex"
 import { MODEL_TIERS } from "@/lib/chat/models"
 import {
   getMessages,
@@ -28,7 +28,7 @@ import {
   type MemoryType,
 } from "@/lib/db/chat"
 
-const INFERENCE_MODEL = process.env.MISTRAL_INFER_MODEL || MODEL_TIERS.large
+const INFERENCE_MODEL = process.env.GEMINI_INFER_MODEL || MODEL_TIERS.large
 const MAX_TRANSCRIPT_CHARS = 100000
 const INCREMENTAL_CONTEXT_TAIL = 6
 
@@ -168,7 +168,7 @@ export async function inferMemoriesFromThread(
     existing.map((m) => `- ${m.name}: ${m.description}`).join("\n") || "(none)"
 
   // Pass 1 — extract (generous).
-  const pass1 = await mistralTurn({
+  const pass1 = await vertexTurn({
     model: INFERENCE_MODEL,
     maxTokens: 2000,
     messages: [
@@ -193,7 +193,7 @@ export async function inferMemoriesFromThread(
     siteMemories.map((m) => `- ${m.name}: ${m.description}`).join("\n") || "(none)"
 
   // Pass 2 — hygiene gate (strict).
-  const pass2 = await mistralTurn({
+  const pass2 = await vertexTurn({
     model: INFERENCE_MODEL,
     maxTokens: 2000,
     messages: [

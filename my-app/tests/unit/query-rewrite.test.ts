@@ -1,4 +1,16 @@
-import { describe, it, expect } from "vitest"
+import { describe, it, expect, vi } from "vitest"
+
+// The rewrite LLM call is mocked to reject so this unit test never touches the
+// network (and never depends on local Vertex ADC). The contract under test is
+// the graceful fallback.
+vi.mock("@/lib/chat/vertex", async (importOriginal) => {
+  const actual = (await importOriginal()) as typeof import("@/lib/chat/vertex")
+  return {
+    ...actual,
+    vertexTurn: vi.fn().mockRejectedValue(new Error("vertex unavailable in unit test")),
+  }
+})
+
 import { parseRewriteJson, normalizeRewrite, rewriteSearchQueries } from "@/lib/chat/query-rewrite"
 
 describe("parseRewriteJson", () => {
@@ -106,7 +118,7 @@ describe("normalizeRewrite — multi-query", () => {
 
 describe("rewriteSearchQueries", () => {
   it("returns a {queries, subject} contract and never blocks (falls back to [message] on error)", async () => {
-    // Without a MISTRAL_API_KEY the mistralTurn call throws; the contract is the
+    // The mocked vertexTurn throws; the contract is the
     // fallback { queries: [message], subject: null } — proving the turn never blocks.
     const out = await rewriteSearchQueries("hello", [])
     expect(Array.isArray(out.queries)).toBe(true)

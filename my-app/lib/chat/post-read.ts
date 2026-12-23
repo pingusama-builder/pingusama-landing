@@ -7,7 +7,7 @@ import { getPosts, getPublishedPostBySlug, type Post } from "@/lib/db/posts"
 // date/tags/excerpt. The post BODY (content_markdown) lives in Supabase `posts`
 // and is one query away (getPublishedPostBySlug), but nothing in the chat path
 // read it. Asked to review a post, the companion either hallucinated a critique
-// (mistral-small, fabricated quotes) or asked the user to paste their own post.
+// (the small model, fabricated quotes) or asked the user to paste their own post.
 //
 // This module is the fix: a read-only fetch + a deterministic intent detector.
 //

@@ -5,7 +5,7 @@
 //
 // This is the one additive schema change the pivot requires: a separate,
 // thread-scoped, consumed-not-durable table for the pending source choice
-// between detection and search, so rowToMistral structurally never re-feeds
+// between detection and search, so rowToLLM structurally never re-feeds
 // the suggestion to Mistral. RLS enabled, no policies (service-client access
 // only, same pattern as chat_threads/chat_messages/chat_memories — the route
 // is admin-gated server-side).

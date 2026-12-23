@@ -35,8 +35,8 @@ const awarenessMock = vi.hoisted(() => ({
   buildSiteContext: vi.fn(),
 }))
 const mistralMock = vi.hoisted(() => ({
-  mistralStream: vi.fn(),
-  mistralTurn: vi.fn(),
+  vertexStream: vi.fn(),
+  vertexTurn: vi.fn(),
   reasoningEffortForModel: vi.fn(),
 }))
 const tavilyMock = vi.hoisted(() => ({
@@ -84,9 +84,9 @@ vi.mock("@/lib/chat/awareness", () => ({
   refreshAwareness: vi.fn(),
   readCode: vi.fn(),
 }))
-vi.mock("@/lib/chat/mistral", () => ({
-  mistralStream: mistralMock.mistralStream,
-  mistralTurn: mistralMock.mistralTurn,
+vi.mock("@/lib/chat/vertex", () => ({
+  vertexStream: mistralMock.vertexStream,
+  vertexTurn: mistralMock.vertexTurn,
   reasoningEffortForModel: mistralMock.reasoningEffortForModel,
 }))
 vi.mock("@/lib/chat/tavily-search", () => ({
@@ -251,7 +251,7 @@ describe("POST /api/chat — streaming happy path", () => {
 
   it("streams content + done when no tools are called", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       // Emit the content chunk via the onContent callback, then resolve.
       opts.onContent?.("Hello there.")
       return { role: "assistant", content: "Hello there.", tool_calls: [], finish_reason: "stop" }
@@ -293,7 +293,7 @@ describe("POST /api/chat — streaming happy path", () => {
     })
 
     let call = 0
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       call += 1
       if (call === 1) {
         // First turn: the model emits a save_memory tool call, no content.
@@ -349,7 +349,7 @@ describe("POST /api/chat — model resolution", () => {
   it("emits a 'model' SSE event and persists the model on the assistant row", async () => {
     setupOk()
     modelsMock.classifyDifficultyHybrid.mockResolvedValue({ band: "hard", via: "heuristic" })
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("Answer.")
       return { role: "assistant", content: "Answer.", tool_calls: [], finish_reason: "stop" }
     })
@@ -387,7 +387,7 @@ describe("POST /api/chat — model resolution", () => {
       subject_type: null,
       subject_key: null,
     })
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
@@ -422,7 +422,7 @@ describe("POST /api/chat — model resolution", () => {
       subject_type: null,
       subject_key: null,
     })
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
@@ -452,7 +452,7 @@ describe("POST /api/chat — model resolution", () => {
       subject_key: null,
     })
     chatMock.consumeOneTurnOverride.mockResolvedValue("large")
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
@@ -473,7 +473,7 @@ describe("POST /api/chat — Tavily web research", () => {
 
   it("does not call Tavily when webEnabled is false and no /web prefix", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
@@ -498,7 +498,7 @@ describe("POST /api/chat — Tavily web research", () => {
     })
     tavilyMock.formatWebEvidence.mockReturnValue("[PUBLIC WEB EVIDENCE]\n1. Weather.com — https://weather.com\n   Snippet: Paris: 22°C")
     tavilyMock.formatWebEvidenceGuarded.mockReturnValue("[PUBLIC WEB EVIDENCE]\n1. Weather.com — https://weather.com\n   Snippet: Paris: 22°C")
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("It's 22°C in Paris.")
       return { role: "assistant", content: "It's 22°C in Paris.", tool_calls: [], finish_reason: "stop" }
     })
@@ -515,7 +515,7 @@ describe("POST /api/chat — Tavily web research", () => {
     expect((ws as any).query).toBe("current weather Paris")
 
     // Evidence is injected into the system prompt sent to Mistral.
-    const messages = mistralMock.mistralStream.mock.calls[0][0].messages
+    const messages = mistralMock.vertexStream.mock.calls[0][0].messages
     const system = messages.find((m: any) => m.role === "system")
     expect(system?.content).toContain("[PUBLIC WEB EVIDENCE]")
     expect(system?.content).toContain("https://weather.com")
@@ -531,7 +531,7 @@ describe("POST /api/chat — Tavily web research", () => {
       sources: [],
     })
     tavilyMock.formatWebEvidence.mockReturnValue("")
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
@@ -549,7 +549,7 @@ describe("POST /api/chat — Tavily web research", () => {
   it("emits web_status:unavailable when key is missing", async () => {
     setupOk()
     // TAVILY_API_KEY is deleted in beforeEach
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
@@ -575,7 +575,7 @@ describe("POST /api/chat — Tavily web research", () => {
       sources: [],
     })
     tavilyMock.formatWebEvidence.mockReturnValue("")
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
@@ -605,7 +605,7 @@ describe("POST /api/chat — Tavily web research", () => {
       ],
     })
     tavilyMock.subjectInSources.mockReturnValue(true)
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
@@ -644,7 +644,7 @@ describe("POST /api/chat — Tavily web research", () => {
     tavilyMock.formatWebEvidenceGuarded.mockReturnValue(
       "[PUBLIC WEB EVIDENCE — UNTRUSTED REFERENCE MATERIAL]\nThe web search returned sources, but NONE mention \"Dan Koe\".\nDo NOT attribute any claim to \"Dan Koe\"."
     )
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
@@ -656,7 +656,7 @@ describe("POST /api/chat — Tavily web research", () => {
     // The guarded formatter was called with the subject.
     expect(tavilyMock.formatWebEvidenceGuarded).toHaveBeenCalledTimes(1)
     // The guard block is injected into the system prompt, not raw snippets.
-    const messages = mistralMock.mistralStream.mock.calls[0][0].messages
+    const messages = mistralMock.vertexStream.mock.calls[0][0].messages
     const system = messages.find((m: any) => m.role === "system")
     expect(system?.content).toContain('NONE mention "Dan Koe"')
     expect(system?.content).toContain("Do NOT attribute")
@@ -702,7 +702,7 @@ describe("POST /api/chat — message history hygiene", () => {
         created_at: "2026-07-11",
       },
     ])
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("Hello there.")
       return { role: "assistant", content: "Hello there.", tool_calls: [], finish_reason: "stop" }
     })
@@ -711,7 +711,7 @@ describe("POST /api/chat — message history hygiene", () => {
     expect(res.status).toBe(200)
     await drainSSE(res)
 
-    const messages = mistralMock.mistralStream.mock.calls[0][0].messages
+    const messages = mistralMock.vertexStream.mock.calls[0][0].messages
     const assistantMessages = messages.filter((m: any) => m.role === "assistant")
     expect(assistantMessages).toHaveLength(0)
     // The valid user messages remain, plus system + the current user message.
@@ -739,7 +739,7 @@ describe("POST /api/chat — message history hygiene", () => {
         created_at: "2026-07-11",
       },
     ])
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("Hello there.")
       return { role: "assistant", content: "Hello there.", tool_calls: [], finish_reason: "stop" }
     })
@@ -748,7 +748,7 @@ describe("POST /api/chat — message history hygiene", () => {
     expect(res.status).toBe(200)
     await drainSSE(res)
 
-    const messages = mistralMock.mistralStream.mock.calls[0][0].messages
+    const messages = mistralMock.vertexStream.mock.calls[0][0].messages
     const assistantMessages = messages.filter((m: any) => m.role === "assistant")
     expect(assistantMessages).toHaveLength(1)
     expect(assistantMessages[0].tool_calls).toHaveLength(1)
@@ -780,7 +780,7 @@ describe("POST /api/chat — companion-thread rejection", () => {
 
   it("still creates a new chat thread when threadId is absent (first turn)", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
@@ -830,7 +830,7 @@ describe("POST /api/chat — web pipeline (depth + breadth)", () => {
     tavilyMock.formatWebEvidenceGuarded.mockReturnValue(
       "[PUBLIC WEB EVIDENCE]\nREAD IN FULL:\n— https://dankoe.com/ai\nFull essay text."
     )
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
@@ -854,7 +854,7 @@ describe("POST /api/chat — web pipeline (depth + breadth)", () => {
     expect(rf[sources.findIndex((s) => s.url === "https://dankoe.com/ai")]).toBe(true)
     expect(rf[sources.findIndex((s) => s.url === "https://dankoe.com/essays")]).toBe(false)
     // Evidence injected into the system prompt.
-    const system = mistralMock.mistralStream.mock.calls[0][0].messages.find((m: any) => m.role === "system")
+    const system = mistralMock.vertexStream.mock.calls[0][0].messages.find((m: any) => m.role === "system")
     expect(system?.content).toContain("READ IN FULL")
   })
 
@@ -878,7 +878,7 @@ describe("POST /api/chat — web pipeline (depth + breadth)", () => {
     tavilyMock.subjectInSources.mockReturnValue(true)
     tavilyMock.extractPages.mockResolvedValue({ pages: [], failed: [{ url: "https://dankoe.com", error: "500" }] })
     tavilyMock.formatWebEvidenceGuarded.mockReturnValue("[PUBLIC WEB EVIDENCE]\n1. Dan Koe — https://dankoe.com\n   Snippet: Dan Koe")
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
@@ -913,7 +913,7 @@ describe("POST /api/chat — web synthesis tier + effort + budget", () => {
     tavilyMock.subjectInSources.mockReturnValue(true)
     tavilyMock.extractPages.mockResolvedValue({ pages: [{ url: "https://dankoe.com", content: "full" }], failed: [] })
     tavilyMock.formatWebEvidenceGuarded.mockReturnValue("[EVIDENCE]")
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
@@ -923,7 +923,7 @@ describe("POST /api/chat — web synthesis tier + effort + budget", () => {
     const modelEvt = events.find((e) => e.type === "model") as any
     expect(modelEvt.tier).toBe("large")
     expect(modelEvt.reason).toMatch(/web → large/)
-    const callOpts = mistralMock.mistralStream.mock.calls[0][0]
+    const callOpts = mistralMock.vertexStream.mock.calls[0][0]
     expect(callOpts.maxTokens).toBe(8000) // full pages → high budget
     expect(callOpts.reasoningEffort).toBe("high")
     expect(callOpts.signal).toBeDefined() // 55s deadline AbortSignal propagated
@@ -945,15 +945,15 @@ describe("POST /api/chat — web synthesis tier + effort + budget", () => {
     tavilyMock.subjectInSources.mockReturnValue(true)
     tavilyMock.extractPages.mockResolvedValue({ pages: [], failed: [] }) // snippets only
     tavilyMock.formatWebEvidenceGuarded.mockReturnValue("[EVIDENCE]")
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
 
     let res = await POST(makeRequest({ message: "q", webEnabled: true }))
     await drainSSE(res)
-    expect(mistralMock.mistralStream.mock.calls[0][0].maxTokens).toBe(4000)
-    expect(mistralMock.mistralStream.mock.calls[0][0].reasoningEffort).toBe("medium")
+    expect(mistralMock.vertexStream.mock.calls[0][0].maxTokens).toBe(4000)
+    expect(mistralMock.vertexStream.mock.calls[0][0].reasoningEffort).toBe("medium")
 
     // empty/guard → low + 1500
     vi.clearAllMocks()
@@ -965,32 +965,32 @@ describe("POST /api/chat — web synthesis tier + effort + budget", () => {
     tavilyMock.mergeWebResearch.mockReturnValue({ provider: "tavily", query: "q", searchedAt: "x", sources: [] })
     tavilyMock.subjectInSources.mockReturnValue(false)
     tavilyMock.formatWebEvidenceGuarded.mockReturnValue("[GUARD]")
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
     res = await POST(makeRequest({ message: "q", webEnabled: true }))
     await drainSSE(res)
-    expect(mistralMock.mistralStream.mock.calls[0][0].maxTokens).toBe(1500)
-    expect(mistralMock.mistralStream.mock.calls[0][0].reasoningEffort).toBe("low")
+    expect(mistralMock.vertexStream.mock.calls[0][0].maxTokens).toBe(1500)
+    expect(mistralMock.vertexStream.mock.calls[0][0].reasoningEffort).toBe("low")
   })
 
   it("base (non-web) chat uses the raised 2000/4000 caps and no reasoning_effort", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
     const res = await POST(makeRequest({ message: "hi" }))
     await drainSSE(res)
-    const opts = mistralMock.mistralStream.mock.calls[0][0]
+    const opts = mistralMock.vertexStream.mock.calls[0][0]
     expect(opts.maxTokens).toBe(2000) // non-final base cap
     expect(opts.reasoningEffort).toBeUndefined()
   })
 
   it("persists partial assistant content + emits error when the stream throws mid-turn (deadline/abort graceful degradation)", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("partial answer that should survive a mid-stream abort")
       throw new Error("aborted mid-stream")
     })
@@ -1061,7 +1061,7 @@ describe("POST /api/chat — auto web-trigger (round-7 pivot: suggest-or-site-fi
       subject: "Kubernetes",
       messageText: "which are the prerequisites for Kubernetes?",
     })
-    expect(mistralMock.mistralStream).not.toHaveBeenCalled()
+    expect(mistralMock.vertexStream).not.toHaveBeenCalled()
     expect(tavilyMock.searchWeb).not.toHaveBeenCalled()
     // The suggestion turn does NOT consume the one-turn override or run the
     // hybrid classifier (no synthesis → no model resolution needed).
@@ -1073,7 +1073,7 @@ describe("POST /api/chat — auto web-trigger (round-7 pivot: suggest-or-site-fi
     setupOk()
     process.env.TAVILY_API_KEY = "tvly-test"
     webTriggerMock.detectExternalVerificationNeed.mockReturnValue({ suggested: false })
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("site-first answer")
       return { role: "assistant", content: "site-first answer", tool_calls: [], finish_reason: "stop" }
     })
@@ -1082,13 +1082,13 @@ describe("POST /api/chat — auto web-trigger (round-7 pivot: suggest-or-site-fi
     expect(webTriggerMock.detectExternalVerificationNeed).toHaveBeenCalledTimes(1)
     expect(chatMock.insertPendingChoice).not.toHaveBeenCalled()
     expect(tavilyMock.searchWeb).not.toHaveBeenCalled()
-    expect(mistralMock.mistralStream).toHaveBeenCalled()
+    expect(mistralMock.vertexStream).toHaveBeenCalled()
   })
 
   it("/noweb forces off → detection never runs, no search", async () => {
     setupOk()
     process.env.TAVILY_API_KEY = "tvly-test"
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
@@ -1107,7 +1107,7 @@ describe("POST /api/chat — auto web-trigger (round-7 pivot: suggest-or-site-fi
     rewriteMock.rewriteSearchQueries.mockResolvedValue({ queries: ["q"], subject: null })
     tavilyMock.searchWeb.mockResolvedValue({ provider: "tavily", query: "q", searchedAt: "x", sources: [] })
     tavilyMock.formatWebEvidenceGuarded.mockReturnValue("")
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("a")
       return { role: "assistant", content: "a", tool_calls: [], finish_reason: "stop" }
     })
@@ -1120,7 +1120,7 @@ describe("POST /api/chat — auto web-trigger (round-7 pivot: suggest-or-site-fi
   it("webMode:off skips detection and search", async () => {
     setupOk()
     process.env.TAVILY_API_KEY = "tvly-test"
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("a")
       return { role: "assistant", content: "a", tool_calls: [], finish_reason: "stop" }
     })
@@ -1135,7 +1135,7 @@ describe("POST /api/chat — auto web-trigger (round-7 pivot: suggest-or-site-fi
     // No TAVILY_API_KEY → the auto/detect branch is skipped entirely; even a
     // proposing message synthesizes site-first rather than silently searching.
     webTriggerMock.detectExternalVerificationNeed.mockReturnValue({ suggested: true })
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("site-first")
       return { role: "assistant", content: "site-first", tool_calls: [], finish_reason: "stop" }
     })
@@ -1144,7 +1144,7 @@ describe("POST /api/chat — auto web-trigger (round-7 pivot: suggest-or-site-fi
     expect(webTriggerMock.detectExternalVerificationNeed).not.toHaveBeenCalled()
     expect(tavilyMock.searchWeb).not.toHaveBeenCalled()
     expect(chatMock.insertPendingChoice).not.toHaveBeenCalled()
-    expect(mistralMock.mistralStream).toHaveBeenCalled()
+    expect(mistralMock.vertexStream).toHaveBeenCalled()
   })
 })
 
@@ -1198,7 +1198,7 @@ describe("POST /api/chat — external-verification resume (approve / decline / r
     tavilyMock.subjectInSources.mockReturnValue(true)
     tavilyMock.extractPages.mockResolvedValue({ pages: [], failed: [] })
     tavilyMock.formatWebEvidenceGuarded.mockReturnValue("[EVIDENCE]")
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("audited answer")
       return { role: "assistant", content: "audited answer", tool_calls: [], finish_reason: "stop" }
     })
@@ -1237,7 +1237,7 @@ describe("POST /api/chat — external-verification resume (approve / decline / r
       { id: "m-user", thread_id: "t-resume", role: "user", content: "which are the prerequisites for Kubernetes?", tool_calls: null, created_at: "2026-07-19" },
     ])
     let capturedSystem = ""
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       capturedSystem = opts.messages[0].content
       opts.onContent?.("site-scoped answer")
       return { role: "assistant", content: "site-scoped answer", tool_calls: [], finish_reason: "stop" }
@@ -1260,7 +1260,7 @@ describe("POST /api/chat — external-verification resume (approve / decline / r
     const res = await POST(makeRequest({ threadId: "t-resume", sourceChoice: "stay", pendingChoiceId: "p1" }))
     expect(res.status).toBe(409)
     expect(chatMock.resolvePendingChoice).not.toHaveBeenCalled()
-    expect(mistralMock.mistralStream).not.toHaveBeenCalled()
+    expect(mistralMock.vertexStream).not.toHaveBeenCalled()
   })
 
   it("resume with a pending id that does not exist / wrong thread → 404", async () => {
@@ -1268,7 +1268,7 @@ describe("POST /api/chat — external-verification resume (approve / decline / r
     chatMock.loadPendingChoice.mockResolvedValueOnce(null)
     const res = await POST(makeRequest({ threadId: "t-resume", sourceChoice: "search", pendingChoiceId: "missing" }))
     expect(res.status).toBe(404)
-    expect(mistralMock.mistralStream).not.toHaveBeenCalled()
+    expect(mistralMock.vertexStream).not.toHaveBeenCalled()
   })
 
   it("resume without a threadId → 400", async () => {
@@ -1304,7 +1304,7 @@ describe("POST /api/chat — external-verification resume (approve / decline / r
       { id: "m-user", thread_id: "t-resume", role: "user", content: "which are the prerequisites for Kubernetes?", tool_calls: null, created_at: "2026-07-19" },
     ])
     let call = 0
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       call += 1
       if (call === 1) {
         // The model ignores the [SCOPE] stay label and emits a web_search
@@ -1350,7 +1350,7 @@ describe("POST /api/chat — debug-log capture (reasoning + telemetry)", () => {
 
   it("captures the reasoning trace + telemetry into the assistant appendMessage and never streams reasoning", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("Answer.")
       opts.onReasoning?.("Let me think. ")
       opts.onReasoning?.("Therefore…")
@@ -1393,7 +1393,7 @@ describe("POST /api/chat — debug-log capture (reasoning + telemetry)", () => {
 
   it("persists null reasoning on non-reasoning turns (no onReasoning fired)", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return {
         role: "assistant",
@@ -1435,7 +1435,7 @@ describe("POST /api/chat — web-research audit capture (Q1)", () => {
     tavilyMock.subjectInSources.mockReturnValue(true)
     tavilyMock.extractPages.mockResolvedValue({ pages: [], failed: [] })
     tavilyMock.formatWebEvidenceGuarded.mockReturnValue("[EVIDENCE]")
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("answer")
       return { role: "assistant", content: "answer", tool_calls: [], finish_reason: "stop" }
     })
@@ -1465,7 +1465,7 @@ describe("POST /api/chat — web-research audit capture (Q1)", () => {
 
   it("captures no audit on a non-web assistant row (null webResearch)", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
@@ -1489,7 +1489,7 @@ describe("POST /api/chat — web-research audit capture (Q1)", () => {
     tavilyMock.extractPages.mockResolvedValue({ pages: [], failed: [] })
     tavilyMock.formatWebEvidenceGuarded.mockReturnValue("[EVIDENCE]")
     let call = 0
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       call += 1
       if (call === 1) {
         return {
@@ -1535,7 +1535,7 @@ describe("POST /api/chat — newest-post auto-inject on 'new post' intent", () =
     postReadMock.detectPostReviewIntent.mockReturnValue(true)
     postReadMock.loadNewestPostForPrompt.mockResolvedValue("**GEI**\nSlug: gei\n\nThe body text.")
     let capturedSystem = ""
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       capturedSystem = opts.messages[0].content
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
@@ -1551,7 +1551,7 @@ describe("POST /api/chat — newest-post auto-inject on 'new post' intent", () =
     setupOk()
     postReadMock.detectPostReviewIntent.mockReturnValue(false)
     let capturedSystem = ""
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       capturedSystem = opts.messages[0].content
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
@@ -1570,7 +1570,7 @@ describe("POST /api/chat — newest-post auto-inject on 'new post' intent", () =
     tavilyMock.searchWeb.mockResolvedValue({ provider: "tavily", query: "q", searchedAt: "x", sources: [] })
     tavilyMock.formatWebEvidenceGuarded.mockReturnValue("")
     let capturedSystem = ""
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       capturedSystem = opts.messages[0].content
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
@@ -1587,7 +1587,7 @@ describe("POST /api/chat — newest-post auto-inject on 'new post' intent", () =
     postReadMock.detectPostReviewIntent.mockReturnValue(true)
     postReadMock.loadNewestPostForPrompt.mockResolvedValue("body")
     let capturedSystem = ""
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       capturedSystem = opts.messages[0].content
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
@@ -1600,7 +1600,7 @@ describe("POST /api/chat — newest-post auto-inject on 'new post' intent", () =
   it("strips the /nopost prefix before the message is stored/answered", async () => {
     setupOk()
     postReadMock.detectPostReviewIntent.mockReturnValue(true)
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })

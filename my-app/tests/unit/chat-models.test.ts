@@ -2,33 +2,19 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
-// Single module mock for @/lib/chat/mistral. By default the mocked mistralTurn
-// delegates to the real implementation, so the Task-2 fetch-stub tests below
-// still exercise the real client (and its MISTRAL_MODEL fallback) end-to-end.
-// The classifyDifficultyHybrid (Task-3) tests reset the mock and drive it with
-// their own return/reject values to test the borderline small-model path.
-const mistralMock = vi.hoisted(() => ({
-  mistralTurn: vi.fn(),
-  realMistralTurn: null as ((opts: unknown) => Promise<unknown>) | null,
-}))
+// Module mock for @/lib/chat/vertex: spread the real module (so models.ts can
+// read DEFAULT_VERTEX_MODEL) but drive vertexTurn with a mock in the
+// classifyDifficultyHybrid tests below.
+const vertexMock = vi.hoisted(() => ({ vertexTurn: vi.fn() }))
 
-vi.mock("@/lib/chat/mistral", async (importOriginal) => {
-  const actual = (await importOriginal()) as typeof import("@/lib/chat/mistral")
-  mistralMock.realMistralTurn = actual.mistralTurn as unknown as (opts: unknown) => Promise<unknown>
-  mistralMock.mistralTurn.mockImplementation(actual.mistralTurn)
+vi.mock("@/lib/chat/vertex", async (importOriginal) => {
+  const actual = (await importOriginal()) as typeof import("@/lib/chat/vertex")
   return {
     ...actual,
-    mistralTurn: mistralMock.mistralTurn,
+    vertexTurn: vertexMock.vertexTurn,
   }
 })
 
-// Fetch is mocked so the (real, delegated) mistralTurn can assert the request
-// body uses opts.model when provided. classifyDifficultyHybrid tests never hit
-// fetch — they drive the mistralTurn mock directly.
-const fetchMock = vi.hoisted(() => vi.fn())
-vi.stubGlobal("fetch", fetchMock)
-
-import { mistralTurn } from "@/lib/chat/mistral"
 import {
   resolveModel,
   classifyDifficulty,
@@ -38,43 +24,7 @@ import {
   DEFAULT_TIER,
   MODEL_PREFERENCES,
 } from "@/lib/chat/models"
-
-describe("mistral client — per-call model override", () => {
-  beforeEach(() => {
-    fetchMock.mockReset()
-    // Ensure the mock delegates to the real client for these tests, regardless
-    // of whether a classifyDifficultyHybrid test reset it earlier in the run.
-    mistralMock.mistralTurn.mockImplementation(mistralMock.realMistralTurn!)
-    process.env.MISTRAL_API_KEY = "test-key"
-    process.env.MISTRAL_MODEL = "mistral-medium-latest"
-  })
-
-  it("sends opts.model when provided (overrides MISTRAL_MODEL)", async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      })
-    )
-    await mistralTurn({ messages: [{ role: "user", content: "hi" }], model: "mistral-large-latest" })
-    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)
-    expect(body.model).toBe("mistral-large-latest")
-  })
-
-  it("falls back to MISTRAL_MODEL when opts.model is absent", async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      })
-    )
-    await mistralTurn({ messages: [{ role: "user", content: "hi" }] })
-    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)
-    expect(body.model).toBe("mistral-medium-latest")
-  })
-})
-
-// ---- Task 3: model registry + difficulty classifier + resolver ----
+import { DEFAULT_VERTEX_MODEL } from "@/lib/chat/vertex"
 
 describe("bandToTier", () => {
   it("maps easy→small, medium→medium, hard→large", () => {
@@ -102,40 +52,44 @@ describe("classifyDifficulty (heuristic)", () => {
 })
 
 describe("classifyDifficultyHybrid", () => {
-  beforeEach(() => mistralMock.mistralTurn.mockReset())
+  beforeEach(() => {
+    vertexMock.vertexTurn.mockReset()
+    delete process.env.GEMINI_MODEL
+  })
 
-  it("uses the heuristic band and skips mistral when not borderline", async () => {
+  it("uses the heuristic band and skips the model when not borderline", async () => {
     const r = await classifyDifficultyHybrid("hi")
     expect(r.via).toBe("heuristic")
-    expect(mistralMock.mistralTurn).not.toHaveBeenCalled()
+    expect(vertexMock.vertexTurn).not.toHaveBeenCalled()
   })
 
   it("calls the small tier to break ties when borderline, and uses its label", async () => {
     const msg = "debug and explain this snippet, then refactor it:\n```\nconst x = 1\n```"
     const heur = classifyDifficulty(msg)
     expect(heur.borderline).toBe(true)
-    mistralMock.mistralTurn.mockResolvedValue({
+    vertexMock.vertexTurn.mockResolvedValue({
       role: "assistant",
       content: "hard",
       tool_calls: [],
       finish_reason: "stop",
     })
     const r = await classifyDifficultyHybrid(msg)
-    expect(r.via).toBe("mistral-small")
+    expect(r.via).toBe("small-model")
     expect(r.band).toBe("hard")
-    expect(mistralMock.mistralTurn).toHaveBeenCalledTimes(1)
-    // The classifier call uses the small tier (ministral-14b-latest since the
-    // 2026-11-03 free-plan entitlement change).
-    const opts = mistralMock.mistralTurn.mock.calls[0][0] as { model?: string }
-    expect(opts.model).toBe("ministral-14b-latest")
+    expect(vertexMock.vertexTurn).toHaveBeenCalledTimes(1)
+    // The classifier call uses the small tier, which resolves to the pinned
+    // Vertex Gemini model.
+    const opts = vertexMock.vertexTurn.mock.calls[0][0] as { model?: string }
+    expect(opts.model).toBe(MODEL_TIERS.small)
+    expect(opts.model).toBe(DEFAULT_VERTEX_MODEL)
   })
 
-  it("falls back to the heuristic band when the mistral-small call fails", async () => {
+  it("falls back to the heuristic band when the small-model call fails", async () => {
     const msg = "debug and explain this snippet, then refactor it:\n```\nconst x = 1\n```"
     // mockRejectedValueOnce (not persistent) — vitest 4.x flags a persistent
     // mockRejectedValue as an unhandled rejection when mockReset() runs in
     // beforeEach; the mock is called exactly once here, so Once is equivalent.
-    mistralMock.mistralTurn.mockRejectedValueOnce(new Error("network down"))
+    vertexMock.vertexTurn.mockRejectedValueOnce(new Error("network down"))
     const r = await classifyDifficultyHybrid(msg)
     expect(r.via).toBe("heuristic")
   })
@@ -174,28 +128,31 @@ describe("MODEL_PREFERENCES", () => {
   })
 })
 
-// ── Free-plan entitlement pin (2026-11-03) ─────────────────────────────────
-// The Mistral free plan revoked the flagship aliases (mistral-small/medium/
-// large-latest, mistral-medium-3-5 → 429 with x-ratelimit-limit-req-minute: 0).
-// Every tier must resolve to the one model still entitled — ministral-14b-latest
-// — so no tier can silently reintroduce a blocked model. MODEL_TIERS is
-// module-evaluated once at import time; the Ollama override is covered by the
-// parseOllama wiring in lib/chat/mistral.ts.
-describe("MODEL_TIERS — free-plan entitlement pin (2026-11-03)", () => {
-  const modelsSrc = readFileSync(fileURLToPath(new URL("../../lib/chat/models.ts", import.meta.url)), "utf8")
+// ── Vertex Gemini model pin (2026-12-23) ───────────────────────────────────
+// Every in-site LLM call now runs on Vertex AI Gemini. MODEL_TIERS is
+// module-evaluated once at import time from GEMINI_MODEL (default
+// gemini-4-hydrogen); the tier names stay for the UI + routing layer.
+describe("MODEL_TIERS — Vertex Gemini pin", () => {
+  const modelsSrc = readFileSync(
+    fileURLToPath(new URL("../../lib/chat/models.ts", import.meta.url)),
+    "utf8"
+  )
 
-  it("pins every tier to ministral-14b-latest", () => {
-    expect(MODEL_TIERS.small).toBe("ministral-14b-latest")
-    expect(MODEL_TIERS.medium).toBe("ministral-14b-latest")
-    expect(MODEL_TIERS.large).toBe("ministral-14b-latest")
+  it("pins every tier to the Vertex default model", () => {
+    expect(MODEL_TIERS.small).toBe(DEFAULT_VERTEX_MODEL)
+    expect(MODEL_TIERS.medium).toBe(DEFAULT_VERTEX_MODEL)
+    expect(MODEL_TIERS.large).toBe(DEFAULT_VERTEX_MODEL)
+    expect(DEFAULT_VERTEX_MODEL).toBe("gemini-4-hydrogen")
   })
 
-  it("does not reference any revoked flagship model in the tier map", () => {
-    // Ignore comments: the header documents WHY the flagships were dropped.
+  it("keeps the GEMINI_MODEL env override and references no Mistral model ids", () => {
     const code = modelsSrc
       .split("\n")
       .filter((line) => !line.trim().startsWith("//"))
       .join("\n")
+    expect(code).toContain("GEMINI_MODEL")
+    expect(code).toContain("DEFAULT_VERTEX_MODEL")
+    expect(code).not.toMatch(/ministral-14b-latest/)
     expect(code).not.toMatch(/mistral-(small|medium|large)-latest/)
     expect(code).not.toMatch(/mistral-medium-3-5/)
   })

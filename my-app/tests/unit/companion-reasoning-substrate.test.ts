@@ -1,277 +1,352 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest"
+import { describe, it, expect } from "vitest"
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
 import {
-  extractTextContent,
-  extractReasoningContent,
-  isReasoningModel,
-  getReasoningEffort,
-  reasoningEffortForModel,
-  getNarrowSubstrate,
-} from "@/lib/chat/mistral"
+  parseVertexResponse,
+  normalizeFinishReason,
+  normalizeThinkingLevel,
+  toVertexSchema,
+  messagesToVertex,
+  vertexEndpointUrl,
+  vertexHeaders,
+  resolveVertexCredential,
+  parseCredentialRaw,
+  signServiceAccountJwt,
+  SKIP_THOUGHT_SIGNATURE,
+  DEFAULT_VERTEX_MODEL,
+  type VertexConfig,
+} from "@/lib/chat/vertex"
+import { generateKeyPairSync } from "node:crypto"
 
-const mistralSrc = readFileSync(
-  fileURLToPath(new URL("../../lib/chat/mistral.ts", import.meta.url)),
+const vertexSrc = readFileSync(
+  fileURLToPath(new URL("../../lib/chat/vertex.ts", import.meta.url)),
   "utf8"
 )
-
 const modelsSrc = readFileSync(
   fileURLToPath(new URL("../../lib/chat/models.ts", import.meta.url)),
   "utf8"
 )
 
-// Reasoning model id the companion pins the full-review tier to when
-// COMPANION_REASONING_EFFORT is set (advisor phase B8 Q7 substrate-check
-// extension — Mistral in-place reasoning, option 2 Path A). See
-// ai-advisor/refinement-03-fiction-examples-extension/eval/lane-decision-research.md.
-const REASONING_MODEL = "mistral-medium-3-5"
-
-describe("Mistral reasoning substrate — thinking-leak guard (safety-critical)", () => {
-  // The decisive finding from the Mistral reasoning docs: when reasoning_effort
-  // is "high", reasoning is embedded INSIDE delta.content as typed chunks
-  // (ThinkChunk type:"thinking" + TextChunk type:"text"), NOT a separate
-  // reasoning_content field. A naive `content += delta.content` would coerce a
-  // chunk-array to a string and stream the model's internal reasoning to the
-  // author-facing SSE. The parser must extract only text chunks and ignore
-  // thinking, never leaking reasoning regardless of shape.
-
-  it("extracts plain-string content unchanged (non-reasoning + answer phase)", () => {
-    expect(extractTextContent("hello")).toBe("hello")
-    expect(extractTextContent("")).toBe("")
-    expect(extractTextContent(null)).toBe("")
-    expect(extractTextContent(undefined)).toBe("")
+describe("Vertex Gemini — thought-leak guard (safety-critical)", () => {
+  it("routes part.thought === true to thoughts ONLY, never into content", () => {
+    const parsed = parseVertexResponse({
+      modelVersion: "gemini-4-hydrogen",
+      candidates: [
+        {
+          finishReason: "STOP",
+          content: {
+            role: "model",
+            parts: [
+              { thought: true, text: "SECRET INTERNAL REASONING" },
+              { text: "answer to author" },
+            ],
+          },
+        },
+      ],
+    })
+    expect(parsed.text).toBe("answer to author")
+    expect(parsed.thoughts).toBe("SECRET INTERNAL REASONING")
+    expect(parsed.text).not.toContain("SECRET")
+    expect(parsed.chunkTypes).toEqual(["thinking", "text"])
   })
 
-  it("extracts TextChunk text from a chunk array and drops ThinkChunk reasoning", () => {
-    const delta = [
-      { type: "thinking", thinking: [{ type: "text", text: "SECRET INTERNAL REASONING" }] },
-      { type: "text", text: "answer to author" },
-    ]
-    expect(extractTextContent(delta)).toBe("answer to author")
+  it("emits ONLY text when thought and text parts interleave", () => {
+    const parsed = parseVertexResponse({
+      candidates: [
+        {
+          content: {
+            parts: [
+              { text: "Finding 1: " },
+              { thought: true, text: "LEAKED THINKING" },
+              { text: "voice is intentional." },
+            ],
+          },
+        },
+      ],
+    })
+    expect(parsed.text).toBe("Finding 1: voice is intentional.")
+    expect(parsed.thoughts).toBe("LEAKED THINKING")
   })
 
-  it("emits ONLY text from a mixed chunk array (thinking never appears in output)", () => {
-    const delta = [
-      { type: "text", text: "Finding 1: " },
-      { type: "thinking", thinking: [{ type: "text", text: "LEAKED THINKING" }] },
-      { type: "text", text: "voice is intentional." },
-    ]
-    const out = extractTextContent(delta)
-    expect(out).toBe("Finding 1: voice is intentional.")
-    expect(out).not.toContain("LEAKED THINKING")
+  it("ignores unknown part shapes rather than stringifying them", () => {
+    const parsed = parseVertexResponse({
+      candidates: [{ content: { parts: [{}, { text: null } as never] } }],
+    })
+    expect(parsed.text).toBe("")
+    expect(parsed.thoughts).toBe("")
   })
 
-  it("drops unknown chunk shapes rather than leak them (default to safe-empty)", () => {
-    // Unknown shapes → no output (a visible empty-output failure we can catch
-    // in a live trace) rather than risk stringifying reasoning to the author.
-    expect(extractTextContent([{ type: "unknown", payload: "x" }])).toBe("")
-    expect(extractTextContent([{ weird: 123 }])).toBe("")
-    expect(extractTextContent([42, { foo: "bar" }])).toBe("")
+  it("extracts functionCall parts with their thoughtSignature preserved", () => {
+    const parsed = parseVertexResponse({
+      candidates: [
+        {
+          finishReason: "STOP",
+          content: {
+            parts: [
+              {
+                functionCall: { name: "get_weather", args: { city: "Tokyo" }, id: "call_1" },
+                thoughtSignature: "sig-abc",
+              },
+            ],
+          },
+        },
+      ],
+    })
+    expect(parsed.text).toBe("")
+    expect(parsed.toolCalls).toEqual([
+      {
+        id: "call_1",
+        type: "function",
+        function: { name: "get_weather", arguments: '{"city":"Tokyo"}' },
+        thoughtSignature: "sig-abc",
+      },
+    ])
   })
 
-  it("handles a plain-string element inside an array", () => {
-    expect(extractTextContent(["just text"])).toBe("just text")
+  it("the streaming/non-streaming parser guards on part.thought === true", () => {
+    expect(vertexSrc).toContain("part.thought === true")
+    expect(vertexSrc).toContain("onReasoning")
+    // No raw concat path that could include thought text in content.
+    expect(vertexSrc).not.toMatch(/content \+= part\.text/)
   })
 })
 
-describe("Mistral reasoning substrate — env-gating (dormant when unset)", () => {
-  const saved: Record<string, string | undefined> = {}
-
-  beforeEach(() => {
-    saved.COMPANION_REASONING_EFFORT = process.env.COMPANION_REASONING_EFFORT
-    saved.MISTRAL_REASONING_MODEL = process.env.MISTRAL_REASONING_MODEL
-    saved.OLLAMA_BASE_URL = process.env.OLLAMA_BASE_URL
-    delete process.env.COMPANION_REASONING_EFFORT
-    delete process.env.MISTRAL_REASONING_MODEL
-    delete process.env.OLLAMA_BASE_URL
+describe("Vertex Gemini — finish reason + thinking level normalization", () => {
+  it("normalizes uppercase Vertex finishReason to lowercase app values", () => {
+    expect(normalizeFinishReason("STOP")).toBe("stop")
+    expect(normalizeFinishReason("MAX_TOKENS")).toBe("length")
+    expect(normalizeFinishReason("SAFETY")).toBe("content_filter")
+    expect(normalizeFinishReason(null)).toBeNull()
   })
 
-  afterEach(() => {
-    process.env.COMPANION_REASONING_EFFORT = saved.COMPANION_REASONING_EFFORT
-    process.env.MISTRAL_REASONING_MODEL = saved.MISTRAL_REASONING_MODEL
-    process.env.OLLAMA_BASE_URL = saved.OLLAMA_BASE_URL
-  })
-
-  it("is dormant when COMPANION_REASONING_EFFORT is unset (no model is a reasoning model)", () => {
-    expect(getReasoningEffort()).toBeUndefined()
-    expect(isReasoningModel("mistral-medium-3-5")).toBe(false)
-    expect(isReasoningModel("mistral-large-latest")).toBe(false)
-  })
-
-  it("treats only the pinned reasoning model as reasoning-capable when the env is set", () => {
-    process.env.COMPANION_REASONING_EFFORT = "high"
-    expect(getReasoningEffort()).toBe("high")
-    expect(isReasoningModel(REASONING_MODEL)).toBe(true)
-    // medium-latest / large-latest reject reasoning_effort → must NOT be flagged.
-    expect(isReasoningModel("mistral-medium-latest")).toBe(false)
-    expect(isReasoningModel("mistral-large-latest")).toBe(false)
-  })
-
-  it("honors an explicit MISTRAL_REASONING_MODEL override", () => {
-    process.env.COMPANION_REASONING_EFFORT = "high"
-    process.env.MISTRAL_REASONING_MODEL = "mistral-small-latest"
-    expect(isReasoningModel("mistral-small-latest")).toBe(true)
-    expect(isReasoningModel(REASONING_MODEL)).toBe(false)
-  })
-
-  it("never reports a reasoning model on the Ollama substrate (Ollama wins)", () => {
-    process.env.COMPANION_REASONING_EFFORT = "high"
-    process.env.OLLAMA_BASE_URL = "http://localhost:11434"
-    expect(isReasoningModel(REASONING_MODEL)).toBe(false)
+  it("maps reasoning efforts to thinking levels and folds none/off to minimal", () => {
+    expect(normalizeThinkingLevel("low")).toBe("low")
+    expect(normalizeThinkingLevel("HIGH")).toBe("high")
+    expect(normalizeThinkingLevel("medium")).toBe("medium")
+    expect(normalizeThinkingLevel("none")).toBe("minimal")
+    expect(normalizeThinkingLevel("off")).toBe("minimal")
+    expect(normalizeThinkingLevel("bogus")).toBeNull()
+    expect(normalizeThinkingLevel(undefined)).toBeNull()
   })
 })
 
-describe("Mistral reasoning substrate — source wiring (covers)", () => {
-  it("sends reasoning_effort as a root-level body param, gated on the reasoning model", () => {
-    expect(mistralSrc).toContain("reasoning_effort")
-    expect(mistralSrc).toContain("isReasoningModel")
-    expect(mistralSrc).toContain("getReasoningEffort")
+describe("Vertex Gemini — message + schema conversion", () => {
+  it("converts nullable unions and strips unsupported meta-keys", () => {
+    const out = toVertexSchema({
+      type: "object",
+      additionalProperties: false,
+      $schema: "x",
+      properties: {
+        secondary: { type: ["string", "null"], enum: ["Blue", "Green", null] },
+        tags: { type: "array", items: { type: "string" } },
+      },
+    })
+    expect(out).toEqual({
+      type: "OBJECT",
+      properties: {
+        secondary: { type: "STRING", nullable: true, enum: ["Blue", "Green"] },
+        tags: { type: "ARRAY", items: { type: "STRING" } },
+      },
+    })
   })
 
-  it("pins the large/review tier to the free-plan-entitled model (reasoning reroute retired 2026-11-03)", () => {
-    // The free plan no longer entitles mistral-medium-3-5, so the large tier can
-    // no longer reroute to a reasoning model. Every tier resolves to
-    // ministral-14b-latest; the reasoning_effort path stays dormant because no
-    // call site resolves to the configured reasoning model any more.
-    expect(modelsSrc).toContain("ministral-14b-latest")
-    expect(modelsSrc).not.toContain("COMPANION_REASONING_EFFORT")
+  it("lifts system messages to systemInstruction text and converts assistant tool calls", () => {
+    const { system, contents } = messagesToVertex([
+      { role: "system", content: "be brief" },
+      { role: "user", content: "weather?" },
+      {
+        role: "assistant",
+        content: null,
+        tool_calls: [
+          {
+            id: "call_1",
+            type: "function",
+            function: { name: "get_weather", arguments: '{"city":"Tokyo"}' },
+            thoughtSignature: "sig-abc",
+          },
+        ],
+      },
+      { role: "tool", tool_call_id: "call_1", name: "get_weather", content: "Sunny 22C" },
+      { role: "assistant", content: "It is sunny.", tool_calls: [] },
+    ])
+    expect(system).toBe("be brief")
+    expect(contents).toEqual([
+      { role: "user", parts: [{ text: "weather?" }] },
+      {
+        role: "model",
+        parts: [
+          {
+            functionCall: { name: "get_weather", args: { city: "Tokyo" } },
+            thoughtSignature: "sig-abc",
+          },
+        ],
+      },
+      {
+        role: "user",
+        parts: [
+          {
+            functionResponse: {
+              name: "get_weather",
+              response: { content: "Sunny 22C" },
+            },
+          },
+        ],
+      },
+      { role: "model", parts: [{ text: "It is sunny." }] },
+    ])
   })
 
-  it("the parser routes delta.content through extractTextContent (no raw += leak path)", () => {
-    expect(mistralSrc).toContain("extractTextContent")
-    // The old leak shape (content += delta.content with delta.content possibly an
-    // array) must be gone from the streaming path.
-    expect(mistralSrc).not.toMatch(/content \+= delta\.content\b/)
+  it("replays legacy functionCall history without a signature using the skip sentinel", () => {
+    const { contents } = messagesToVertex([
+      { role: "user", content: "hi" },
+      {
+        role: "assistant",
+        content: null,
+        tool_calls: [
+          { id: "call_1", type: "function", function: { name: "read_post", arguments: "{}" } },
+        ],
+      },
+      { role: "tool", tool_call_id: "call_1", content: "post body" },
+    ])
+    const modelTurn = contents[1]
+    expect(modelTurn.parts[0].thoughtSignature).toBe(SKIP_THOUGHT_SIGNATURE)
+    // Tool name resolved from the preceding assistant tool_call when the tool
+    // row itself has no name.
+    expect(contents[2].parts[0].functionResponse?.name).toBe("read_post")
   })
 
-  it("routes reasoning to a separate onReasoning channel (streaming)", () => {
-    expect(mistralSrc).toContain("onReasoning")
-    expect(mistralSrc).toContain("extractReasoningContent")
-    // GLM puts reasoning in a separate string field, not chunked.
-    expect(mistralSrc).toContain("reasoning_content")
+  it("groups consecutive tool results into one user turn", () => {
+    const { contents } = messagesToVertex([
+      { role: "user", content: "go" },
+      {
+        role: "assistant",
+        content: null,
+        tool_calls: [
+          { id: "a", type: "function", function: { name: "one", arguments: "{}" } },
+          { id: "b", type: "function", function: { name: "two", arguments: "{}" } },
+        ],
+      },
+      { role: "tool", tool_call_id: "a", name: "one", content: "r1" },
+      { role: "tool", tool_call_id: "b", name: "two", content: "r2" },
+    ])
+    expect(contents).toHaveLength(3)
+    expect(contents[2].role).toBe("user")
+    expect(contents[2].parts).toHaveLength(2)
   })
 })
 
-// extractReasoningContent is the mirror of extractTextContent: it pulls the
-// model's internal reasoning trace OUT of a chunk array so it can be streamed to
-// the author-facing "Thinking…" UI panel on a SEPARATE channel (content stays
-// clean — extractTextContent still drops thinking). Partition, no leakage
-// either way.
-describe("Mistral reasoning substrate — extractReasoningContent (thinking channel)", () => {
-  it("pulls the trace from a nested type:thinking chunk (the real Mistral-r shape)", () => {
-    const delta = [
-      { type: "thinking", thinking: [{ type: "text", text: "SECRET INTERNAL REASONING" }] },
-      { type: "text", text: "answer to author" },
-    ]
-    expect(extractReasoningContent(delta)).toBe("SECRET INTERNAL REASONING")
+describe("Vertex Gemini — auth chain, endpoint hostname, headers", () => {
+  const { privateKey } = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+    publicKeyEncoding: { type: "spki", format: "pem" },
   })
 
-  it("emits ONLY thinking from a mixed chunk array (the answer never appears on the reasoning channel)", () => {
-    const delta = [
-      { type: "text", text: "Finding 1: " },
-      { type: "thinking", thinking: [{ type: "text", text: "THE TRACE" }] },
-      { type: "text", text: "voice is intentional." },
-    ]
-    expect(extractReasoningContent(delta)).toBe("THE TRACE")
+  it("builds the global host without the global- prefix and regional hosts with it", () => {
+    expect(vertexEndpointUrl("p1", "global", "gemini-4-hydrogen")).toBe(
+      "https://aiplatform.googleapis.com/v1/projects/p1/locations/global/publishers/google/models/gemini-4-hydrogen:generateContent"
+    )
+    expect(vertexEndpointUrl("p1", "asia-east1", "gemini-4-hydrogen", true)).toBe(
+      "https://asia-east1-aiplatform.googleapis.com/v1/projects/p1/locations/asia-east1/publishers/google/models/gemini-4-hydrogen:streamGenerateContent?alt=sse"
+    )
   })
 
-  it("reads a flat-string thinking field too (defensive variant)", () => {
-    expect(extractReasoningContent([{ type: "thinking", thinking: "flat trace" }])).toBe("flat trace")
+  it("attaches x-goog-user-project for authorized_user ADC and omits it for service accounts", () => {
+    const base: Omit<VertexConfig, "credential"> = {
+      project: "proj-1",
+      location: "global",
+      model: DEFAULT_VERTEX_MODEL,
+      thinkingLevel: "low",
+      maxTokens: 1000,
+      timeoutMs: 1000,
+    }
+    const userCfg: VertexConfig = {
+      ...base,
+      credential: {
+        kind: "authorized_user",
+        source: "os_user_adc",
+        clientId: "cid",
+        clientSecret: "csec",
+        refreshToken: "rtok-1234567890",
+        quotaProjectId: "quota-proj",
+        tokenUrl: "https://oauth2.test.local/token",
+      },
+    }
+    expect(vertexHeaders(userCfg, "tok")["x-goog-user-project"]).toBe("quota-proj")
+
+    const saCfg: VertexConfig = {
+      ...base,
+      credential: {
+        kind: "service_account",
+        source: "inline_sa_env",
+        clientEmail: "sa@proj.iam.gserviceaccount.com",
+        privateKey,
+        projectId: "proj-1",
+        tokenUrl: "https://oauth2.test.local/token",
+      },
+    }
+    expect(vertexHeaders(saCfg, "tok")["x-goog-user-project"]).toBeUndefined()
   })
 
-  it("returns empty for a plain-string content (reasoning never rides the answer string)", () => {
-    expect(extractReasoningContent("an answer")).toBe("")
+  it("parses a base64-encoded service account from GOOGLE_SERVICE_ACCOUNT_JSON", () => {
+    const sa = {
+      type: "service_account",
+      client_email: "sa@p.iam.gserviceaccount.com",
+      private_key: privateKey,
+      project_id: "p",
+    }
+    const b64 = Buffer.from(JSON.stringify(sa)).toString("base64")
+    const cred = resolveVertexCredential(
+      { GOOGLE_SERVICE_ACCOUNT_JSON: b64, VERTEX_DISABLE_USER_ADC: "1" },
+      { allowUserAdc: false }
+    )
+    expect(cred?.kind).toBe("service_account")
+    expect(cred?.kind === "service_account" && cred.projectId).toBe("p")
   })
 
-  it("returns empty for null/unknown shapes (safe empty, no stringify)", () => {
-    expect(extractReasoningContent(null)).toBe("")
-    expect(extractReasoningContent({ odd: true })).toBe("")
-    expect(extractReasoningContent([{ type: "text", text: "x" }])).toBe("")
-    expect(extractReasoningContent([{ type: "unknown" }])).toBe("")
+  it("signs a well-formed RS256 service-account JWT assertion", () => {
+    const sa = parseCredentialRaw(
+      JSON.stringify({
+        type: "service_account",
+        client_email: "sa@p.iam.gserviceaccount.com",
+        private_key: privateKey,
+        project_id: "p",
+      }),
+      "inline_sa_env"
+    )
+    expect(sa?.kind).toBe("service_account")
+    if (sa?.kind !== "service_account") return
+    const jwt = signServiceAccountJwt(sa, 1700000000)
+    const [header, payload, sig] = jwt.split(".")
+    expect(JSON.parse(Buffer.from(header, "base64url").toString())).toEqual({
+      alg: "RS256",
+      typ: "JWT",
+    })
+    const body = JSON.parse(Buffer.from(payload, "base64url").toString())
+    expect(body.iss).toBe("sa@p.iam.gserviceaccount.com")
+    expect(body.scope).toContain("cloud-platform")
+    expect(sig.length).toBeGreaterThan(100)
+  })
+
+  it("returns null credentials when ADC is disabled and no env credential exists", () => {
+    expect(resolveVertexCredential({ VERTEX_DISABLE_USER_ADC: "1" }, { allowUserAdc: false })).toBeNull()
   })
 })
 
-// ── Advisor phase B9 ───────────────────────────────────────────────────────
-// Per-turn telemetry fields + a per-model reasoning_effort resolver that lets
-// the three-arm matched narrow-scope A/B test (baseline medium-latest /
-// 3.5+high / 3.5+none) run with no prompt or security change. The decisive
-// confound field is response_model, not the configured alias — see
-// VERDICT-phaseB9.md Q1/Q3.
-
-describe("getNarrowSubstrate — COMPANION_NARROW_SUBSTRATE parser (advisor phase B9 Q3)", () => {
-  const saved: Record<string, string | undefined> = {}
-  beforeEach(() => {
-    saved.COMPANION_NARROW_SUBSTRATE = process.env.COMPANION_NARROW_SUBSTRATE
-    delete process.env.COMPANION_NARROW_SUBSTRATE
-  })
-  afterEach(() => {
-    process.env.COMPANION_NARROW_SUBSTRATE = saved.COMPANION_NARROW_SUBSTRATE
+describe("Vertex Gemini — model pin wiring (source guards)", () => {
+  it("pins every tier to the Vertex default model (no Mistral model references)", () => {
+    expect(DEFAULT_VERTEX_MODEL).toBe("gemini-4-hydrogen")
+    expect(modelsSrc).toContain("DEFAULT_VERTEX_MODEL")
+    expect(modelsSrc).toContain("GEMINI_MODEL")
+    expect(modelsSrc).not.toContain("ministral-14b-latest")
+    expect(modelsSrc).not.toContain("mistral-medium-3-5")
+    expect(modelsSrc).not.toMatch(/mistral-(small|medium|large)-latest/)
   })
 
-  it("parses model|effort", () => {
-    process.env.COMPANION_NARROW_SUBSTRATE = "mistral-medium-3-5|high"
-    expect(getNarrowSubstrate()).toEqual({ model: "mistral-medium-3-5", effort: "high" })
-  })
-  it("parses effort=none (the cost-control A/B arm)", () => {
-    process.env.COMPANION_NARROW_SUBSTRATE = "mistral-medium-3-5|none"
-    expect(getNarrowSubstrate()).toEqual({ model: "mistral-medium-3-5", effort: "none" })
-  })
-  it("returns null when unset (dormant — prod path unchanged)", () => {
-    expect(getNarrowSubstrate()).toBeNull()
-  })
-  it("returns null for a malformed value (no | separator)", () => {
-    process.env.COMPANION_NARROW_SUBSTRATE = "mistral-medium-3-5"
-    expect(getNarrowSubstrate()).toBeNull()
-  })
-  it("returns null for an empty model or effort side", () => {
-    process.env.COMPANION_NARROW_SUBSTRATE = "|high"
-    expect(getNarrowSubstrate()).toBeNull()
-    process.env.COMPANION_NARROW_SUBSTRATE = "mistral-medium-3-5|"
-    expect(getNarrowSubstrate()).toBeNull()
-  })
-})
-
-describe("reasoningEffortForModel — per-model effort (advisor phase B9 Q1/Q3)", () => {
-  const saved: Record<string, string | undefined> = {}
-  beforeEach(() => {
-    saved.COMPANION_REASONING_EFFORT = process.env.COMPANION_REASONING_EFFORT
-    saved.MISTRAL_REASONING_MODEL = process.env.MISTRAL_REASONING_MODEL
-    saved.OLLAMA_BASE_URL = process.env.OLLAMA_BASE_URL
-    saved.COMPANION_NARROW_SUBSTRATE = process.env.COMPANION_NARROW_SUBSTRATE
-    delete process.env.COMPANION_REASONING_EFFORT
-    delete process.env.MISTRAL_REASONING_MODEL
-    delete process.env.OLLAMA_BASE_URL
-    delete process.env.COMPANION_NARROW_SUBSTRATE
-  })
-  afterEach(() => {
-    process.env.COMPANION_REASONING_EFFORT = saved.COMPANION_REASONING_EFFORT
-    process.env.MISTRAL_REASONING_MODEL = saved.MISTRAL_REASONING_MODEL
-    process.env.OLLAMA_BASE_URL = saved.OLLAMA_BASE_URL
-    process.env.COMPANION_NARROW_SUBSTRATE = saved.COMPANION_NARROW_SUBSTRATE
-  })
-
-  it("returns the global effort for the pinned reasoning model", () => {
-    process.env.COMPANION_REASONING_EFFORT = "high"
-    process.env.MISTRAL_REASONING_MODEL = "mistral-medium-3-5"
-    expect(reasoningEffortForModel("mistral-medium-3-5")).toBe("high")
-  })
-  it("returns undefined for a non-reasoning model with no narrow override", () => {
-    process.env.COMPANION_REASONING_EFFORT = "high"
-    expect(reasoningEffortForModel("mistral-medium-latest")).toBeUndefined()
-  })
-  it("returns the narrow-substrate effort when the model matches the override", () => {
-    process.env.COMPANION_NARROW_SUBSTRATE = "mistral-medium-3-5|none"
-    expect(reasoningEffortForModel("mistral-medium-3-5")).toBe("none")
-  })
-  it("returns undefined when the model is not the narrow override model", () => {
-    process.env.COMPANION_NARROW_SUBSTRATE = "mistral-medium-3-5|none"
-    expect(reasoningEffortForModel("mistral-medium-latest")).toBeUndefined()
-  })
-  it("returns undefined on the Ollama path regardless of env", () => {
-    process.env.OLLAMA_BASE_URL = "http://localhost:11434"
-    process.env.COMPANION_REASONING_EFFORT = "high"
-    process.env.COMPANION_NARROW_SUBSTRATE = "mistral-medium-3-5|high"
-    expect(reasoningEffortForModel("mistral-medium-3-5")).toBeUndefined()
+  it("the Vertex client sends thinkingConfig and includes thinking headroom", () => {
+    expect(vertexSrc).toContain("thinkingConfig")
+    expect(vertexSrc).toContain("THINKING_HEADROOM")
+    expect(vertexSrc).toContain("thinkingLevel")
   })
 })

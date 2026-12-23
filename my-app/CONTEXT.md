@@ -22,7 +22,7 @@ The suggestion turn PAUSES (no synthesis, no assistant row, no model call) and
 returns the pending choice to the client. The user's approve/decline click is a
 second POST that loads + resolves the row, then synthesizes: approve ("search")
 → the audited web pipeline forced on; decline ("stay") → site-first synthesis
-with a stay-scope label. Lives in its own table so it never re-enters Mistral
+with a stay-scope label. Lives in its own table so it never re-enters the model
 history (rowToMistral rebuilds from `chat_messages` only) and never becomes
 durable memory.
 
@@ -41,7 +41,7 @@ written to site content. The pipeline pushes a `pipeline` audit run; a later
 snapshots the audit runs accumulated so far (capture-by-model-call-visibility),
 deep-copied so a later tool run can't mutate an already-persisted record.
 Read-only debug material — never reaches `save_memory`/`infer`, never fed back
-to Mistral (rowToMistral maps only role/content/tool_calls; the `web_research`
+to the model (rowToLLM maps only role/content/tool_calls; the `web_research`
 jsonb column is invisible to it).
 
 ## tool surface
@@ -72,7 +72,7 @@ From the 2026-07-25 architecture review:
   harness retired first.
 - **Candidate 3** — split the web-audit/gate out of `lib/chat/tools.ts` (tool
   defs + dispatcher + web-audit/gate are three modules stapled; the web→memory
-  gate calls back up into `mistral.mistralTurn`). One caller (the chat-turn
+  gate calls back up into `vertex.vertexTurn`). One caller (the chat-turn
   module) is a hypothetical seam today; revisit when a second caller appears.
 - **Candidate 5** — mend the `companion-tools` ↔ `tools` seam (security
   boundary straddles two files; arg-parse helpers duplicated) and dedup the

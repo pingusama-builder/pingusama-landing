@@ -13,7 +13,7 @@ const chatMock = vi.hoisted(() => ({
   setOneTurnOverride: vi.fn(),
 }))
 const writingContextMock = vi.hoisted(() => ({ buildWritingContext: vi.fn() }))
-const mistralMock = vi.hoisted(() => ({ mistralStream: vi.fn(), mistralTurn: vi.fn() }))
+const mistralMock = vi.hoisted(() => ({ vertexStream: vi.fn(), vertexTurn: vi.fn() }))
 
 vi.mock("@/lib/auth", () => ({ getCurrentUser: authMock.getCurrentUser, isAdmin: authMock.isAdmin }))
 vi.mock("@/lib/db/chat", async () => {
@@ -36,7 +36,7 @@ vi.mock("@/lib/chat/models", () => ({
   MODEL_TIERS: { small: "mistral-small-latest", medium: "mistral-medium-latest", large: "mistral-large-latest" },
   DEFAULT_TIER: "medium",
 }))
-vi.mock("@/lib/chat/mistral", () => ({ mistralStream: mistralMock.mistralStream, mistralTurn: mistralMock.mistralTurn }))
+vi.mock("@/lib/chat/vertex", () => ({ vertexStream: mistralMock.vertexStream, vertexTurn: mistralMock.vertexTurn }))
 // buildCompanionPrompt + companion-tools run REAL (pure prompt build + allowlist dispatch).
 // They only reach the mocked @/lib/db/chat for save_writing_preference / set_model.
 
@@ -117,7 +117,7 @@ function setupOk() {
   chatMock.getMessages.mockResolvedValue([])
   chatMock.recallMemories.mockResolvedValue([])
   writingContextMock.buildWritingContext.mockResolvedValue("WRITING_CTX")
-  mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+  mistralMock.vertexStream.mockImplementation(async (opts: any) => {
     opts.onContent?.("Findings: the opening repeats the title.")
     return { role: "assistant", content: "Findings: the opening repeats the title.", tool_calls: [], finish_reason: "stop" }
   })
@@ -280,7 +280,7 @@ describe("POST /api/blog-companion — streaming + proposals + allowlist", () =>
 
   it("emits a proposal event for a valid propose_edit, with baseRevision + range", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("Findings: repetition.")
       return {
         role: "assistant",
@@ -306,7 +306,7 @@ describe("POST /api/blog-companion — streaming + proposals + allowlist", () =>
     })
     // Second turn: model answers.
     let call = 0
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       call += 1
       if (call === 1) {
         opts.onContent?.("Findings: repetition.")
@@ -349,7 +349,7 @@ describe("POST /api/blog-companion — streaming + proposals + allowlist", () =>
   it("an unadvertised tool (read_code) is refused by the allowlist (no proposal)", async () => {
     setupOk()
     let call = 0
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       call += 1
       if (call === 1) {
         return {
@@ -400,7 +400,7 @@ describe("POST /api/blog-companion — streaming + proposals + allowlist", () =>
       principleId: "SW1",
     })
     let call = 0
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       call += 1
       if (call === 1) {
         opts.onContent?.("Findings: repetition.")
@@ -440,7 +440,7 @@ describe("POST /api/blog-companion — streaming + proposals + allowlist", () =>
       principleId: "Z1",
     })
     let call = 0
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       call += 1
       if (call === 1) {
         return {
@@ -487,7 +487,7 @@ describe("POST /api/blog-companion — streaming + proposals + allowlist", () =>
       principleId: "SW1",
     })
     let call = 0
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       call += 1
       if (call === 1) {
         return {
@@ -522,7 +522,7 @@ describe("POST /api/blog-companion — failure handling (partial-aware)", () => 
   it("emits error with partial:true when content already streamed", async () => {
     setupOk()
     let call = 0
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       call += 1
       if (call === 1) {
         opts.onContent?.("Partial findings…")
@@ -540,7 +540,7 @@ describe("POST /api/blog-companion — failure handling (partial-aware)", () => 
 
   it("emits error with partial:false when nothing streamed yet", async () => {
     setupOk()
-    mistralMock.mistralStream.mockRejectedValue(new Error("mistral down"))
+    mistralMock.vertexStream.mockRejectedValue(new Error("mistral down"))
     const res = await POST(makeRequest({ message: "review", subjectType: "post", subjectKey: "post-1", draft: DRAFT }))
     const events = await drainSSE(res)
     const err = events.find((e) => e.type === "error")
@@ -579,7 +579,7 @@ describe("POST /api/blog-companion — message history hygiene", () => {
         created_at: "2026-07-11",
       },
     ])
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("Findings: the opening repeats the title.")
       return { role: "assistant", content: "Findings: the opening repeats the title.", tool_calls: [], finish_reason: "stop" }
     })
@@ -588,7 +588,7 @@ describe("POST /api/blog-companion — message history hygiene", () => {
     expect(res.status).toBe(200)
     await drainSSE(res)
 
-    const messages = mistralMock.mistralStream.mock.calls[0][0].messages
+    const messages = mistralMock.vertexStream.mock.calls[0][0].messages
     const assistantMessages = messages.filter((m: any) => m.role === "assistant")
     expect(assistantMessages).toHaveLength(0)
     expect(messages.some((m: any) => m.role === "user" && m.content === "previous turn")).toBe(true)
@@ -615,7 +615,7 @@ describe("POST /api/blog-companion — message history hygiene", () => {
         created_at: "2026-07-11",
       },
     ])
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("Findings.")
       return { role: "assistant", content: "Findings.", tool_calls: [], finish_reason: "stop" }
     })
@@ -624,7 +624,7 @@ describe("POST /api/blog-companion — message history hygiene", () => {
     expect(res.status).toBe(200)
     await drainSSE(res)
 
-    const messages = mistralMock.mistralStream.mock.calls[0][0].messages
+    const messages = mistralMock.vertexStream.mock.calls[0][0].messages
     const assistantMessages = messages.filter((m: any) => m.role === "assistant")
     expect(assistantMessages).toHaveLength(1)
     expect(assistantMessages[0].tool_calls).toHaveLength(1)
@@ -665,9 +665,9 @@ describe("POST /api/blog-companion — fiction structured terminal + reasoning s
 
   it("fiction mode selects submit_fiction_review, NOT propose_edit, in the tools array", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async () => ({ role: "assistant", content: "Clean.", tool_calls: [], finish_reason: "stop" }))
+    mistralMock.vertexStream.mockImplementation(async () => ({ role: "assistant", content: "Clean.", tool_calls: [], finish_reason: "stop" }))
     await POST(makeRequest({ message: "review this story", subjectType: "post", subjectKey: "post-1", draft: DRAFT, scope: "full", reviewMode: "fiction" }))
-    const tools = (mistralMock.mistralStream.mock.calls[0][0] as any).tools as { function: { name: string } }[]
+    const tools = (mistralMock.vertexStream.mock.calls[0][0] as any).tools as { function: { name: string } }[]
     const names = tools.map((t) => t.function.name)
     expect(names).toContain("submit_fiction_review")
     expect(names).not.toContain("propose_edit")
@@ -675,9 +675,9 @@ describe("POST /api/blog-companion — fiction structured terminal + reasoning s
 
   it("non-fiction mode keeps propose_edit (no submit_fiction_review)", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async () => ({ role: "assistant", content: "x", tool_calls: [], finish_reason: "stop" }))
+    mistralMock.vertexStream.mockImplementation(async () => ({ role: "assistant", content: "x", tool_calls: [], finish_reason: "stop" }))
     await POST(makeRequest({ message: "review", subjectType: "post", subjectKey: "post-1", draft: DRAFT, scope: "full", reviewMode: "prose" }))
-    const tools = (mistralMock.mistralStream.mock.calls[0][0] as any).tools as { function: { name: string } }[]
+    const tools = (mistralMock.vertexStream.mock.calls[0][0] as any).tools as { function: { name: string } }[]
     const names = tools.map((t) => t.function.name)
     expect(names).toContain("propose_edit")
     expect(names).not.toContain("submit_fiction_review")
@@ -685,7 +685,7 @@ describe("POST /api/blog-companion — fiction structured terminal + reasoning s
 
   it("forwards onReasoning chunks as reasoning SSE events", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onReasoning?.("the trace")
       opts.onContent?.("the answer")
       return { role: "assistant", content: "the answer", tool_calls: [], finish_reason: "stop" }
@@ -699,7 +699,7 @@ describe("POST /api/blog-companion — fiction structured terminal + reasoning s
 
   it("fiction preamble content is truncated to 2 sentences", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("One. Two. Three. Four.")
       return { role: "assistant", content: "One. Two. Three. Four.", tool_calls: [], finish_reason: "stop" }
     })
@@ -713,7 +713,7 @@ describe("POST /api/blog-companion — fiction structured terminal + reasoning s
 
   it("non-fiction content is NOT truncated (all sentences forwarded)", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("One. Two. Three. Four.")
       return { role: "assistant", content: "One. Two. Three. Four.", tool_calls: [], finish_reason: "stop" }
     })
@@ -726,7 +726,7 @@ describe("POST /api/blog-companion — fiction structured terminal + reasoning s
   it("submit_fiction_review emits a fiction_review event + a proposal per finding-edit", async () => {
     setupOk()
     let call = 0
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       call += 1
       if (call === 1) {
         opts.onContent?.("One clean fix here.")
@@ -777,7 +777,7 @@ describe("POST /api/blog-companion — fiction structured terminal + reasoning s
   it("submit_fiction_review noChange:true emits a NO CHANGE fiction_review, 0 proposals", async () => {
     setupOk()
     let call = 0
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       call += 1
       if (call === 1) {
         return {
@@ -801,7 +801,7 @@ describe("POST /api/blog-companion — fiction structured terminal + reasoning s
 
   it("fiction mode strips a hallucinated propose_edit tool call (no proposal, no history entry, skip event)", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("Preamble only.")
       return {
         role: "assistant",
@@ -845,7 +845,7 @@ describe("POST /api/blog-companion — fiction structured terminal + reasoning s
     setupOk()
     let call = 0
     const seenMessages: any[] = []
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       call += 1
       seenMessages.push(opts.messages)
       if (call === 1) {
@@ -860,7 +860,7 @@ describe("POST /api/blog-companion — fiction structured terminal + reasoning s
     })
     await POST(makeRequest({ message: "check scene movement", subjectType: "post", subjectKey: "post-1", draft: DRAFT, scope: "section", reviewMode: "fiction" }))
     // turn 1 happened; because the only call was stripped, the loop breaks and
-    // there is NO turn 2 (calls.length === 0 → break). So no second mistralStream
+    // there is NO turn 2 (calls.length === 0 → break). So no second vertexStream
     // call, and no chance to send an unbalanced/propose_edit-bearing history back.
     expect(call).toBe(1)
     // the messages sent on turn 1 contain no propose_edit tool_call in the
@@ -886,7 +886,7 @@ describe("POST /api/blog-companion — telemetry + protocol_bypass (advisor phas
 
   it("emits a telemetry event per fiction turn with response_model + reasoning_effort_sent", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ASSESSMENT: ok.")
       return {
         role: "assistant",
@@ -917,7 +917,7 @@ describe("POST /api/blog-companion — telemetry + protocol_bypass (advisor phas
 
   it("emits a protocol_bypass event when fiction content narrates propose_edit and the terminal was not called", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ASSESSMENT: ok.")
       return {
         role: "assistant",
@@ -943,7 +943,7 @@ describe("POST /api/blog-companion — telemetry + protocol_bypass (advisor phas
 
   it("does NOT emit protocol_bypass when the terminal was actually called (real submit_fiction_review)", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ASSESSMENT: ok.")
       return {
         role: "assistant",
@@ -970,7 +970,7 @@ describe("POST /api/blog-companion — telemetry + protocol_bypass (advisor phas
 
   it("does not emit telemetry in prose mode unless COMPANION_TELEMETRY is set", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
@@ -982,7 +982,7 @@ describe("POST /api/blog-companion — telemetry + protocol_bypass (advisor phas
   it("emits telemetry in prose mode when COMPANION_TELEMETRY is set", async () => {
     setupOk()
     process.env.COMPANION_TELEMETRY = "1"
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop", response_model: "mistral-medium-latest" }
     })
@@ -1005,7 +1005,7 @@ describe("POST /api/blog-companion — terminal_expected notice (advisor phase B
 
   it("emits terminal_expected when a fiction turn ends stop with no terminal call and no bypass", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("NO CHANGE. The draft holds up.")
       return {
         role: "assistant",
@@ -1028,7 +1028,7 @@ describe("POST /api/blog-companion — terminal_expected notice (advisor phase B
   it("does NOT emit terminal_expected when submit_fiction_review was called", async () => {
     setupOk()
     let call = 0
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       call += 1
       if (call === 1) {
         return {
@@ -1052,7 +1052,7 @@ describe("POST /api/blog-companion — terminal_expected notice (advisor phase B
 
   it("does NOT emit terminal_expected when a prose bypass fired (the bypass notice covers it)", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ASSESSMENT: ok.")
       return {
         role: "assistant",
@@ -1071,7 +1071,7 @@ describe("POST /api/blog-companion — terminal_expected notice (advisor phase B
 
   it("does NOT emit terminal_expected on a length finish (cap-exhaustion, not the skip mode)", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("FINDING 1: ...")
       return { role: "assistant", content: "FINDING 1: ...", tool_calls: [], finish_reason: "length" }
     })
@@ -1084,7 +1084,7 @@ describe("POST /api/blog-companion — terminal_expected notice (advisor phase B
 
   it("does NOT emit terminal_expected in prose mode (fiction-only guard)", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("Looks good.")
       return { role: "assistant", content: "Looks good.", tool_calls: [], finish_reason: "stop" }
     })
@@ -1112,7 +1112,7 @@ describe("POST /api/blog-companion — maxDuration + run_summary (advisor phase 
   it("emits a run_summary event in fiction mode with the stop-rule aggregate fields", async () => {
     setupOk()
     let call = 0
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       call += 1
       if (call === 1) {
         opts.onContent?.("ASSESSMENT: ok.")
@@ -1154,7 +1154,7 @@ describe("POST /api/blog-companion — maxDuration + run_summary (advisor phase 
 
   it("run_summary reflects terminal_called_any=false and bypass_any=true on a bypass run", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ASSESSMENT: ok.")
       return {
         role: "assistant",
@@ -1176,7 +1176,7 @@ describe("POST /api/blog-companion — maxDuration + run_summary (advisor phase 
 
   it("does NOT emit run_summary in prose mode unless COMPANION_TELEMETRY is set", async () => {
     setupOk()
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
     })
@@ -1188,7 +1188,7 @@ describe("POST /api/blog-companion — maxDuration + run_summary (advisor phase 
   it("emits run_summary in prose mode when COMPANION_TELEMETRY is set", async () => {
     setupOk()
     process.env.COMPANION_TELEMETRY = "1"
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("ok")
       return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop", response_model: "mistral-medium-latest" }
     })
@@ -1199,7 +1199,7 @@ describe("POST /api/blog-companion — maxDuration + run_summary (advisor phase 
 
   it("emits the structured [companion_run_summary] log with had_transport_error:true on a fiction transport error (I-1)", async () => {
     setupOk()
-    mistralMock.mistralStream.mockRejectedValueOnce(new Error("transport down"))
+    mistralMock.vertexStream.mockRejectedValueOnce(new Error("transport down"))
     const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {})
     try {
       const res = await POST(

@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
-const mistralMock = vi.hoisted(() => ({ mistralTurn: vi.fn() }))
-vi.mock("@/lib/chat/mistral", () => ({
-  mistralTurn: mistralMock.mistralTurn,
+const mistralMock = vi.hoisted(() => ({ vertexTurn: vi.fn() }))
+vi.mock("@/lib/chat/vertex", () => ({
+  vertexTurn: mistralMock.vertexTurn,
   getReasoningModel: () => "mistral-medium-3-5",
   reasoningEffortForModel: () => undefined,
 }))
@@ -212,10 +212,10 @@ describe("detectExternalVerificationNeed — negative boundary (no suggestion)",
 describe("detectExternalVerificationNeed — purity (no model call, v1)", () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it("never calls mistralTurn (v1 detector is lexical/heuristic + provenance only)", () => {
+  it("never calls vertexTurn (v1 detector is lexical/heuristic + provenance only)", () => {
     detectExternalVerificationNeed("which are the prerequisites for Kubernetes?", [])
     detectExternalVerificationNeed("did Dan Koe say that?", [])
     detectExternalVerificationNeed("latest reviews of The Odyssey?", [provenanceRow("The Odyssey")])
-    expect(mistralMock.mistralTurn).not.toHaveBeenCalled()
+    expect(mistralMock.vertexTurn).not.toHaveBeenCalled()
   })
 })

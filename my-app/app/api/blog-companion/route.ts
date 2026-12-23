@@ -22,8 +22,8 @@ import {
   type ModelTier,
   type ModelPreference,
 } from "@/lib/chat/models"
-import { mistralStream, type MistralMessage } from "@/lib/chat/mistral"
-import { rowToMistral } from "@/lib/chat/messages"
+import { vertexStream, type LLMMessage } from "@/lib/chat/vertex"
+import { rowToLLM } from "@/lib/chat/messages"
 import { detectPseudoToolCall, evaluateTerminalExpectation } from "@/lib/chat/fiction-terminal"
 import type { DraftSnapshot } from "@/lib/blog/proposals"
 
@@ -36,7 +36,7 @@ export const maxDuration = 240
 export const runtime = "nodejs"
 
 // SECURITY: this route imports ONLY the chat data layer (read + constrained
-// write + thread helpers), buildWritingContext (read), mistralStream, the model
+// write + thread helpers), buildWritingContext (read), vertexStream, the model
 // plumbing, and the companion tool dispatcher. It does NOT import
 // savePostAction / createPost / updatePost / deletePost, storage/bench/shelf
 // write modules, or the generic lib/supabase/server service client. The
@@ -51,7 +51,7 @@ const MAX_DRAFT_CHARS = 50_000
 const MAX_MESSAGE_CHARS = 4000
 // Per-turn output cap. Default 1200 / 1200 (final). The per-turn cap was
 // raised 800→1200 per advisor phase B8 Q3 (the post-Patch-A full review still
-// truncated mid-Finding 3 at 800; 1200 is a Mistral-specific operational test,
+// truncated mid-Finding 3 at 800; 1200 is a model-specific operational test,
 // not a general answer — do not raise again until a 1200-token trace completes
 // under the chosen product protocol). Override via env for a reasoning
 // substrate (e.g. Ollama GLM 5.2) whose thinking tokens count against
@@ -337,8 +337,8 @@ export async function POST(request: Request) {
     reviewMode,
   })
 
-  const history = historyRows.map(rowToMistral).filter((m): m is MistralMessage => m !== null)
-  const mistralMessages: MistralMessage[] = [
+  const history = historyRows.map(rowToLLM).filter((m): m is LLMMessage => m !== null)
+  const llmMessages: LLMMessage[] = [
     { role: "system", content: systemPrompt },
     ...history.slice(0, -1),
     { role: "user", content: message + scopeNote + modeNote },
@@ -396,7 +396,7 @@ export async function POST(request: Request) {
         // `propose_edit` in fiction mode, where it is not offered). If such a
         // call were executed it would produce a proposal from a path the mode
         // disallows, and if it were pushed into history the next turn's request
-        // would carry a tool_call referencing an unoffered function → Mistral
+        // would carry a tool_call referencing an unoffered function → Vertex
         // 3230 "Not the same number of function calls and responses". The
         // dispatcher allowlist (COMPANION_ALLOWED) is the SECURITY boundary;
         // this offered-set filter is the CORRECTNESS boundary. Stripped calls
@@ -410,8 +410,8 @@ export async function POST(request: Request) {
           turns += 1
           const isFinalGuess = turns === MAX_TURNS
 
-          const acc = await mistralStream({
-            messages: mistralMessages,
+          const acc = await vertexStream({
+            messages: llmMessages,
             tools,
             model: modelId,
             maxTokens: isFinalGuess ? MAX_TOKENS_FINAL : MAX_TOKENS,
@@ -445,7 +445,7 @@ export async function POST(request: Request) {
           // Surface hallucinated calls for tools not offered this turn (e.g.
           // propose_edit in fiction mode) as a tool event so the author sees
           // why no edit landed — but DO NOT execute or persist them to history
-          // (that would risk a Mistral 3230 on the next turn).
+          // (that would break the next turn's tool-call pairing).
           for (const s of stripped) {
             send({
               type: "tool",
@@ -521,7 +521,7 @@ export async function POST(request: Request) {
 
           if (calls.length === 0) break
 
-          mistralMessages.push({
+          llmMessages.push({
             role: "assistant",
             content: acc.content || null,
             tool_calls: calls,
@@ -621,7 +621,7 @@ export async function POST(request: Request) {
               content: result.content,
               toolCalls: { tool_call_id: call.id, name: call.function.name },
             })
-            mistralMessages.push({
+            llmMessages.push({
               role: "tool",
               content: result.content,
               tool_call_id: call.id,

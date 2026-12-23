@@ -70,7 +70,7 @@ export interface DebugTelemetry {
 // row, with an ordered runs[] array covering every web path that fed that call
 // (pre-turn pipeline, web_search tool follow-up, or both). Read-only debug
 // material: NOT chat content, NOT durable memory, NOT input to save_memory or
-// history reconstruction. Invisible to rowToMistral (maps only role/content/
+// history reconstruction. Invisible to rowToLLM (maps only role/content/
 // tool_calls), so it cannot feed stale web evidence back into next turn's
 // history. Assistant rows only; user/tool rows carry null.
 export interface WebResearchSourceAudit {
@@ -89,7 +89,7 @@ export interface WebResearchRun {
   via: "pipeline" | "tool"
   mode: "auto" | "on" | "tool"
   decision?: "search" | "no-search" | "site-only"
-  decisionVia?: "heuristic" | "mistral-small"
+  decisionVia?: "heuristic" | "small-model"
   queries: string[]
   subject: string | null
   subjectMatch: boolean
@@ -590,7 +590,7 @@ export async function getMessages(threadId: string): Promise<ChatMessageRow[]> {
 
 // ── Pending source-choice store (external-verification suggestion, round-7) ──
 // Turn-scoped, consumed-on-resume. NOT a durable preference, NOT memory, NOT
-// chat content. Lives in its own table so rowToMistral (which rebuilds Mistral
+// chat content. Lives in its own table so rowToLLM (which rebuilds the model
 // history from chat_messages) never feeds the suggestion back to the model.
 // Service-role only; never read by saveMemory/recallMemories/durable context,
 // never written to chat_memories.

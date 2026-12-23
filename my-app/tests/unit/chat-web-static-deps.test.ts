@@ -79,7 +79,7 @@ describe("chat-turn seam — the route is a thin translator (deepening)", () => 
     expect(code).toMatch(/from\s+["']@\/lib\/auth["']/)
     expect(code).toMatch(/from\s+["']@\/lib\/chat\/chat-turn["']/)
     expect(code).not.toMatch(
-      /from\s+["']@\/lib\/chat\/(tavily-search|mistral|tools|models|query-rewrite|web-trigger|post-read|awareness|prompt|messages|infer|stream-updater|fiction-terminal|companion-tools|companion-prompt|writing-context|debug-log)["']/
+      /from\s+["']@\/lib\/chat\/(tavily-search|vertex|tools|models|query-rewrite|web-trigger|post-read|awareness|prompt|messages|infer|stream-updater|fiction-terminal|companion-tools|companion-prompt|writing-context|debug-log)["']/
     )
     expect(code).not.toMatch(/from\s+["']@\/lib\/supabase\/server["']/)
   })
@@ -183,7 +183,7 @@ describe("web_search + web-trigger — the new auto-search-decision surface", ()
     expect(code).toMatch(/gateWebSave/)
     expect(code).toMatch(/saveSource\s*=\s*["']web["']/)
     expect(code).toMatch(/source:\s*saveSource/)
-    // The second-model gate uses MODEL_TIERS.large via mistralTurn (not a tool
+    // The second-model gate uses MODEL_TIERS.large via vertexTurn (not a tool
     // call, not a stream) — and only on the web-touched branch. (2026-11-03:
     // every tier is pinned to the free-plan-entitled ministral-14b-latest.)
     expect(code).toMatch(/MODEL_TIERS\.large/)
@@ -258,9 +258,9 @@ describe("delete-thread action — chat-only DB, no site writes / memory persist
 })
 
 describe("web_research audit capture — history-feedback + no-sentinel boundary (Q1)", () => {
-  it("rowToMistral does not map web_research (no stale-evidence history feedback)", () => {
+  it("rowToLLM does not map web_research (no stale-evidence history feedback)", () => {
     const code = stripComments(src("messages"))
-    // rowToMistral rebuilds Mistral history from chat_messages rows each turn.
+    // rowToLLM rebuilds Mistral history from chat_messages rows each turn.
     // It must map only role/content/tool_calls — never the web_research audit
     // column, or stale web evidence would re-enter the next turn's history.
     expect(code).not.toMatch(/web_research/i)
@@ -279,7 +279,7 @@ describe("web_research audit capture — history-feedback + no-sentinel boundary
     const code = stripComments(src("chatTurn"))
     // The only tool-row appendMessage is inside the real tool-call loop. The
     // advisor verdict ruled out a sentinel tool row (it would be fed back to
-    // Mistral via rowToMistral, re-injecting stale evidence). Assert no
+    // Mistral via rowToLLM, re-injecting stale evidence). Assert no
     // sentinel-name tool insert is introduced.
     expect(code).not.toMatch(/sentinel/i)
     expect(code).not.toMatch(/["']web_research["']/)
@@ -345,12 +345,12 @@ describe("debug-log MD renderer — pure, no persistence, no raw HTML (round 3)"
   // imports no web/search/persistence module, and emits plain text — never
   // dangerouslySetInnerHTML (it is server-side Markdown string assembly, not
   // JSX). Snippets are read-only debug material; they never reach saveMemory or
-  // infer and are not fed back into history (rowToMistral does not map
+  // infer and are not fed back into history (rowToLLM does not map
   // web_research).
-  it("debug-log imports no tavily / mistral / site-write / infer module", () => {
+  it("debug-log imports no tavily / vertex / site-write / infer module", () => {
     const raw = src("debugLog")
     expect(raw).not.toMatch(/from\s+["']@\/lib\/chat\/tavily-search["']/)
-    expect(raw).not.toMatch(/from\s+["']@\/lib\/chat\/mistral["']/)
+    expect(raw).not.toMatch(/from\s+["']@\/lib\/chat\/vertex["']/)
     expect(raw).not.toMatch(/from\s+["']@\/lib\/chat\/infer["']/)
     for (const re of FORBIDDEN_IMPORTS) {
       expect(raw, `debug-log must not match ${re}`).not.toMatch(re)
@@ -370,7 +370,7 @@ describe("debug-log MD renderer — pure, no persistence, no raw HTML (round 3)"
 
 describe("pending source-choice — audit-boundary (round-7 pivot, security)", () => {
   // The pending choice lives in its OWN table so the suggestion never re-enters
-  // Mistral history (rowToMistral rebuilds from chat_messages only) and never
+  // Mistral history (rowToLLM rebuilds from chat_messages only) and never
   // becomes durable memory. These pin that boundary at the source level.
 
   // Scope a function body: from its declaration to the next top-level exported
@@ -400,9 +400,9 @@ describe("pending source-choice — audit-boundary (round-7 pivot, security)", (
     }
   })
 
-  it("rowToMistral never maps the pending choice / suggestion (it is not a chat_messages row)", () => {
+  it("rowToLLM never maps the pending choice / suggestion (it is not a chat_messages row)", () => {
     const code = stripComments(src("messages"))
-    // rowToMistral rebuilds Mistral history from chat_messages. The suggestion
+    // rowToLLM rebuilds Mistral history from chat_messages. The suggestion
     // lives in pending_source_choices (a separate table) and must never be
     // re-fed to the model as an assistant answer.
     expect(code).not.toMatch(/pending_source_choices/i)

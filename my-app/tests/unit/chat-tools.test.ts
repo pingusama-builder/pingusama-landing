@@ -55,15 +55,15 @@ vi.mock("@/lib/chat/tavily-search", () => ({
 }))
 
 const mistralMock = vi.hoisted(() => ({
-  mistralTurn: vi.fn(),
+  vertexTurn: vi.fn(),
   getReasoningModel: vi.fn(),
   reasoningEffortForModel: vi.fn(),
 }))
-vi.mock("@/lib/chat/mistral", async () => {
-  const actual = await vi.importActual<any>("@/lib/chat/mistral")
+vi.mock("@/lib/chat/vertex", async () => {
+  const actual = await vi.importActual<any>("@/lib/chat/vertex")
   return {
     ...actual,
-    mistralTurn: mistralMock.mistralTurn,
+    vertexTurn: mistralMock.vertexTurn,
     getReasoningModel: mistralMock.getReasoningModel,
     reasoningEffortForModel: mistralMock.reasoningEffortForModel,
   }
@@ -552,7 +552,7 @@ describe("executeToolCall — web→memory gate", () => {
     expect(res.memoryWrite).toBe(false)
     expect(res.content).toMatch(/subject/i)
     expect(chatMock.saveMemory).not.toHaveBeenCalled()
-    expect(mistralMock.mistralTurn).not.toHaveBeenCalled()
+    expect(mistralMock.vertexTurn).not.toHaveBeenCalled()
   })
 
   it("refuses a web save when corroboration is thin (<2 sources, no read-in-full)", async () => {
@@ -565,13 +565,13 @@ describe("executeToolCall — web→memory gate", () => {
     expect(res.memoryWrite).toBe(false)
     expect(res.content).toMatch(/corroboration/i)
     expect(chatMock.saveMemory).not.toHaveBeenCalled()
-    expect(mistralMock.mistralTurn).not.toHaveBeenCalled()
+    expect(mistralMock.vertexTurn).not.toHaveBeenCalled()
   })
 
   it("passes the reasoning gate (save=true) → commits with source='web' + provenance URL in content", async () => {
     mistralMock.getReasoningModel.mockReturnValue("mistral-medium-3-5")
     mistralMock.reasoningEffortForModel.mockReturnValue("high")
-    mistralMock.mistralTurn.mockResolvedValue({
+    mistralMock.vertexTurn.mockResolvedValue({
       content: '{"save":true,"reason":"corroborated"}',
       tool_calls: [],
     })
@@ -586,13 +586,13 @@ describe("executeToolCall — web→memory gate", () => {
     expect(chatMock.saveMemory).toHaveBeenCalledWith(expect.objectContaining({ source: "web" }))
     const savedArg = chatMock.saveMemory.mock.calls[0][0] as { content: string }
     expect(savedArg.content).toContain("https://e.com/dan-koe")
-    expect(mistralMock.mistralTurn).toHaveBeenCalledTimes(1)
+    expect(mistralMock.vertexTurn).toHaveBeenCalledTimes(1)
   })
 
   it("refuses when the reasoning gate returns save=false", async () => {
     mistralMock.getReasoningModel.mockReturnValue("mistral-medium-3-5")
     mistralMock.reasoningEffortForModel.mockReturnValue("high")
-    mistralMock.mistralTurn.mockResolvedValue({
+    mistralMock.vertexTurn.mockResolvedValue({
       content: '{"save":false,"reason":"single unverified source"}',
       tool_calls: [],
     })
@@ -623,7 +623,7 @@ describe("executeToolCall — web→memory gate", () => {
       c
     )
     expect(res.memoryWrite).toBe(true)
-    expect(mistralMock.mistralTurn).not.toHaveBeenCalled()
+    expect(mistralMock.vertexTurn).not.toHaveBeenCalled()
     const savedArg = chatMock.saveMemory.mock.calls[0][0] as { source?: string }
     expect(savedArg.source).toBe("chat") // non-web save defaults to 'chat', never 'web'
   })

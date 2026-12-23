@@ -1,13 +1,13 @@
 // Per-turn "needs-web?" classifier — decides whether the companion runs web
 // search before the model speaks. Mirrors classifyDifficultyHybrid in
 // models.ts: a cheap pure heuristic decides clear cases (zero model calls); a
-// single mistral-small call resolves only the borderline band.
+// single small-model (Vertex Gemini) call resolves only the borderline band.
 //
-// Security: this module imports only mistral.ts (the constrained client) and
+// Security: this module imports only vertex.ts (the constrained client) and
 // types. It performs a read-only decision; it writes nothing and imports no
 // site-write function.
 
-import { mistralTurn } from "@/lib/chat/mistral"
+import { vertexTurn } from "@/lib/chat/vertex"
 import { MODEL_TIERS } from "@/lib/chat/models"
 import type { ChatMessageRow } from "@/lib/db/chat"
 
@@ -15,7 +15,7 @@ export type WebDecision = "search" | "no-search" | "site-only"
 export interface WebTriggerResult {
   webEnabled: boolean
   decision: WebDecision
-  via: "heuristic" | "mistral-small"
+  via: "heuristic" | "small-model"
 }
 
 // ── Pure heuristic ────────────────────────────────────────────────────────
@@ -64,7 +64,7 @@ const YES_DOMAINS = ["versus", " vs ", "compare", "alternative to", "better than
 
 // Factual-question frames (round 2). A bare "how good is X / what is X / tell
 // me about X" about a named external entity with NO temporal/version cue scored
-// 0 → no-search → the mistral-small tie-break never ran (the Kimi K3 false-
+// 0 → no-search → the small-model tie-break never ran (the Kimi K3 false-
 // negative). A matching frame lifts a suppressed no-search to `borderline` so
 // the classifier gets to judge it — NEVER to auto-`search`, because site-
 // internal lookups ("what is my shelf?") share the frame and must stay
@@ -92,7 +92,7 @@ const FACTUAL_FRAMES = [
 // round-2 list ("what is / how good is / tell me about") doesn't cover them
 // (the Spider-Man thread false-negatived twice on exactly this class). A
 // matching frame lifts a suppressed no-search to `borderline` so the existing
-// mistral-small classifier gets to judge it — NEVER auto-`search`, because
+// small-model classifier gets to judge it — NEVER auto-`search`, because
 // the same phrasings cover site-internal requests ("recommend a chair for
 // my desk" — site-suppressed via NO_TERMS) and ordinary advice ("recommend a
 // book" — the classifier returns no-search).
@@ -222,13 +222,13 @@ export async function decideWebEnabled(
       via: "heuristic",
     }
   }
-  // Borderline → one mistral-small call. Build a tiny digest for context.
+  // Borderline → one small-model call. Build a tiny digest for context.
   const digest = historyRows
     .slice(-6)
     .map((r) => `${r.role}: ${(r.content ?? "").slice(0, 200)}`)
     .join("\n")
   try {
-    const acc = await mistralTurn({
+    const acc = await vertexTurn({
       model: MODEL_TIERS.small,
       messages: [
         { role: "system", content: WEB_TRIGGER_SYSTEM },
@@ -245,13 +245,13 @@ export async function decideWebEnabled(
     // In the borderline branch the heuristic band is "borderline" → a missing
     // model label defaults to no-search (do not search on uncertainty).
     const decision: WebDecision = label ?? "no-search"
-    return { webEnabled: decision === "search", decision, via: "mistral-small" }
+    return { webEnabled: decision === "search", decision, via: "small-model" }
   } catch {
     // Never block the turn — fall back to no-search (borderline heuristic).
     return {
       webEnabled: false,
       decision: "no-search",
-      via: "mistral-small",
+      via: "small-model",
     }
   }
 }
@@ -396,7 +396,7 @@ function extractCurrentnessSubject(message: string): string | null {
 /** The most recent web-verified external subject in history (B.3
  *  provenance): the subject of the latest assistant row whose web_research
  *  audit has a run with subjectMatch:true and a non-null subject. Read-only
- *  audit data — never memory, never re-fed to Mistral (rowToMistral skips
+ *  audit data — never memory, never re-fed to the model (rowToLLM skips
  *  web_research). Returns null if none in the recent window. */
 function recentWebVerifiedSubject(
   historyRows: ChatMessageRow[]

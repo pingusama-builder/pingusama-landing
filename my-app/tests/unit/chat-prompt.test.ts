@@ -40,7 +40,7 @@ describe("buildSystemPrompt", () => {
     expect(prompt).toContain("web_search")
     expect(prompt).toMatch(/eight tools/)
     // set_model is explicitly scoped away from site edits.
-    expect(prompt).toMatch(/set_model tool only changes which Mistral model/)
+    expect(prompt).toMatch(/set_model tool only changes which model/)
   })
 
   it("separates site awareness from personal memories and renders links", () => {

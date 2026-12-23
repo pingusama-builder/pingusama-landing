@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
-const mistralMock = vi.hoisted(() => ({ mistralTurn: vi.fn() }))
-vi.mock("@/lib/chat/mistral", () => ({
-  mistralTurn: mistralMock.mistralTurn,
+const mistralMock = vi.hoisted(() => ({ vertexTurn: vi.fn() }))
+vi.mock("@/lib/chat/vertex", () => ({
+  vertexTurn: mistralMock.vertexTurn,
   getReasoningModel: () => "mistral-medium-3-5",
   reasoningEffortForModel: () => undefined,
 }))
@@ -161,26 +161,26 @@ describe("decideWebEnabled — external-info frame routing (round 3)", () => {
     // in NO_TERMS (adding them would break the shipped "tell me about this
     // post" → site-only test), so site-suppression for "this post" happens at
     // the classifier, not the heuristic — same path the existing test uses.
-    mistralMock.mistralTurn.mockResolvedValue({ content: "site-only", tool_calls: [] })
+    mistralMock.vertexTurn.mockResolvedValue({ content: "site-only", tool_calls: [] })
     const r = await decideWebEnabled("Where do I start with this post?", [])
-    expect(r.via).toBe("mistral-small")
+    expect(r.via).toBe("small-model")
     expect(r.decision).toBe("site-only")
     expect(r.webEnabled).toBe(false)
   })
 
   it("falls back to conservative no-search when the classifier fails on an external-info question", async () => {
-    mistralMock.mistralTurn.mockRejectedValue(new Error("boom"))
+    mistralMock.vertexTurn.mockRejectedValue(new Error("boom"))
     const r = await decideWebEnabled("which are the essential prerequisites for Kubernetes?", [])
-    expect(r.via).toBe("mistral-small")
+    expect(r.via).toBe("small-model")
     expect(r.webEnabled).toBe(false)
     expect(r.decision).toBe("no-search")
   })
 
   it("does NOT auto-search an external-info question — the classifier decides", async () => {
     // An unparsable classifier answer must default to no-search, never search.
-    mistralMock.mistralTurn.mockResolvedValue({ content: "huh?", tool_calls: [] })
+    mistralMock.vertexTurn.mockResolvedValue({ content: "huh?", tool_calls: [] })
     const r = await decideWebEnabled("recommend a mechanical keyboard for coding", [])
-    expect(r.via).toBe("mistral-small")
+    expect(r.via).toBe("small-model")
     expect(r.webEnabled).toBe(false)
   })
 
@@ -191,9 +191,9 @@ describe("decideWebEnabled — external-info frame routing (round 3)", () => {
     // under test is that a frame match ALONE never produces search — only the
     // classifier can. Pins the advisor round-4 Q1 ruling: a frame lifts to
     // borderline, never directly to search.
-    mistralMock.mistralTurn.mockResolvedValue({ content: "no-search", tool_calls: [] })
+    mistralMock.vertexTurn.mockResolvedValue({ content: "no-search", tool_calls: [] })
     const r = await decideWebEnabled("where do you go from a breakup?", [])
-    expect(r.via).toBe("mistral-small")
+    expect(r.via).toBe("small-model")
     expect(r.decision).toBe("no-search")
     expect(r.webEnabled).toBe(false)
   })
@@ -217,35 +217,35 @@ describe("decideWebEnabled", () => {
     const r = await decideWebEnabled("what has Dan Koe said about AI in 2025?", [])
     expect(r.webEnabled).toBe(true)
     expect(r.via).toBe("heuristic")
-    expect(mistralMock.mistralTurn).not.toHaveBeenCalled()
+    expect(mistralMock.vertexTurn).not.toHaveBeenCalled()
   })
 
   it("uses heuristic on a clear no-search case", async () => {
     const r = await decideWebEnabled("hi", [])
     expect(r.webEnabled).toBe(false)
     expect(r.via).toBe("heuristic")
-    expect(mistralMock.mistralTurn).not.toHaveBeenCalled()
+    expect(mistralMock.vertexTurn).not.toHaveBeenCalled()
   })
 
   it("calls mistral-small only on borderline", async () => {
-    mistralMock.mistralTurn.mockResolvedValue({ content: "search", tool_calls: [] })
+    mistralMock.vertexTurn.mockResolvedValue({ content: "search", tool_calls: [] })
     // Borderline: external-sounding ("who is the author") but no strong temporal cue.
     const r = await decideWebEnabled("who is the author of that essay", [])
-    expect(r.via).toBe("mistral-small")
-    expect(mistralMock.mistralTurn).toHaveBeenCalledTimes(1)
+    expect(r.via).toBe("small-model")
+    expect(mistralMock.vertexTurn).toHaveBeenCalledTimes(1)
   })
 
   it("falls back to heuristic band when the small call is unparsable", async () => {
-    mistralMock.mistralTurn.mockResolvedValue({ content: "huh?", tool_calls: [] })
+    mistralMock.vertexTurn.mockResolvedValue({ content: "huh?", tool_calls: [] })
     const r = await decideWebEnabled("who is the author of that essay", [])
-    expect(r.via).toBe("mistral-small")
+    expect(r.via).toBe("small-model")
     expect(typeof r.webEnabled).toBe("boolean")
   })
 
   it("never throws when the small call rejects", async () => {
-    mistralMock.mistralTurn.mockRejectedValue(new Error("boom"))
+    mistralMock.vertexTurn.mockRejectedValue(new Error("boom"))
     const r = await decideWebEnabled("who is the author of that essay", [])
-    expect(r.via).toBe("mistral-small")
+    expect(r.via).toBe("small-model")
     expect(typeof r.webEnabled).toBe("boolean")
   })
 })
@@ -255,18 +255,18 @@ describe("decideWebEnabled — factual-frame borderline routing (round 2)", () =
 
   it("invokes the classifier on a factual-frame question and respects a site-only verdict", async () => {
     // "tell me about this post" → factual frame → borderline → classifier says site-only.
-    mistralMock.mistralTurn.mockResolvedValue({ content: "site-only", tool_calls: [] })
+    mistralMock.vertexTurn.mockResolvedValue({ content: "site-only", tool_calls: [] })
     const r = await decideWebEnabled("tell me about this post", [])
-    expect(r.via).toBe("mistral-small")
-    expect(mistralMock.mistralTurn).toHaveBeenCalledTimes(1)
+    expect(r.via).toBe("small-model")
+    expect(mistralMock.vertexTurn).toHaveBeenCalledTimes(1)
     expect(r.decision).toBe("site-only")
     expect(r.webEnabled).toBe(false)
   })
 
   it("falls back to conservative no-search when the classifier fails on a factual-frame question", async () => {
-    mistralMock.mistralTurn.mockRejectedValue(new Error("boom"))
+    mistralMock.vertexTurn.mockRejectedValue(new Error("boom"))
     const r = await decideWebEnabled("how good is Kimi K3?", [])
-    expect(r.via).toBe("mistral-small")
+    expect(r.via).toBe("small-model")
     expect(r.webEnabled).toBe(false)
     expect(r.decision).toBe("no-search")
   })
@@ -274,9 +274,9 @@ describe("decideWebEnabled — factual-frame borderline routing (round 2)", () =
   it("does NOT auto-search a factual-frame question — the classifier decides", async () => {
     // Factual frame lifts to borderline; an unparsable classifier answer must
     // default to no-search, never to search.
-    mistralMock.mistralTurn.mockResolvedValue({ content: "huh?", tool_calls: [] })
+    mistralMock.vertexTurn.mockResolvedValue({ content: "huh?", tool_calls: [] })
     const r = await decideWebEnabled("what is a mixture of experts?", [])
-    expect(r.via).toBe("mistral-small")
+    expect(r.via).toBe("small-model")
     expect(r.webEnabled).toBe(false)
   })
 })
@@ -308,11 +308,11 @@ describe("read-post × web-trigger — web-wins routing (round 4)", () => {
     // (b) ALSO matches the post-review intent (without web-wins it would inject).
     expect(detectPostReviewIntent(msg)).toBe(true)
     // (c) the classifier can route it to search → webTurn=true.
-    mistralMock.mistralTurn.mockResolvedValue({ content: "search", tool_calls: [] })
+    mistralMock.vertexTurn.mockResolvedValue({ content: "search", tool_calls: [] })
     const r = await decideWebEnabled(msg, [])
     expect(r.webEnabled).toBe(true)
     expect(r.decision).toBe("search")
-    expect(r.via).toBe("mistral-small")
+    expect(r.via).toBe("small-model")
     // Gate mirror (route.ts:221-224): auto-inject fires only on a non-web turn.
     const webTurn = r.webEnabled
     const nopost = false
@@ -327,7 +327,7 @@ describe("read-post × web-trigger — web-wins routing (round 4)", () => {
     // actually routes to search.
     const msg = "Recommend me a book like my new blog post"
     expect(detectPostReviewIntent(msg)).toBe(true)
-    mistralMock.mistralTurn.mockResolvedValue({ content: "no-search", tool_calls: [] })
+    mistralMock.vertexTurn.mockResolvedValue({ content: "no-search", tool_calls: [] })
     const r = await decideWebEnabled(msg, [])
     expect(r.webEnabled).toBe(false)
     const webTurn = r.webEnabled
@@ -341,7 +341,7 @@ describe("read-post × web-trigger — web-wins routing (round 4)", () => {
     // turn. Pins that the opt-out is independent of the web decision.
     const msg = "Recommend me a book like my new blog post"
     expect(detectPostReviewIntent(msg)).toBe(true)
-    mistralMock.mistralTurn.mockResolvedValue({ content: "no-search", tool_calls: [] })
+    mistralMock.vertexTurn.mockResolvedValue({ content: "no-search", tool_calls: [] })
     const r = await decideWebEnabled(msg, [])
     expect(r.webEnabled).toBe(false)
     const webTurn = r.webEnabled

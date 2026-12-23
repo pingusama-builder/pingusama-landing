@@ -23,9 +23,9 @@ import {
   type ExtractedPage,
 } from "@/lib/chat/tavily-search"
 import {
-  mistralTurn,
-  type MistralTool,
-} from "@/lib/chat/mistral"
+  vertexTurn,
+  type LLMTool,
+} from "@/lib/chat/vertex"
 
 // ── The bot's entire tool surface ────────────────────────────────────────
 // Only memory ops + read-only site awareness. There is NO tool that writes
@@ -50,7 +50,7 @@ export interface ToolContext {
   // A shared array the route owns; the web_search tool branch pushes a tool
   // run here so the next assistant appendMessage captures it (capture-by-
   // model-call-visibility). The route seeds it with the pipeline run. Read-only
-  // debug material — never reaches save_memory, never fed back to Mistral.
+  // debug material — never reaches save_memory, never fed back to the model.
   webAuditRuns?: WebResearchRun[]
 }
 
@@ -143,7 +143,7 @@ function cappedSources(sources: WebSource[], readFullUrls: Set<string>) {
 export function buildPipelineAuditRun(input: {
   mode: "auto" | "on"
   decision?: "search" | "no-search" | "site-only"
-  decisionVia?: "heuristic" | "mistral-small"
+  decisionVia?: "heuristic" | "small-model"
   queries: string[]
   subject: string | null
   subjectMatch: boolean
@@ -215,7 +215,7 @@ const SITE_CATEGORIES: SiteCategory[] = ["blog", "shelf", "vault", "tools", "cod
 // Applies ONLY when save_memory is called in a turn where ctx.webTouched is
 // true. Layer 1 is a mechanical input-side precheck (subjectMatch + corroboration)
 // that holds on a non-reasoning substrate; Layer 2 is a reasoning-model confidence
-// pass (mistral-medium-3-5) on a substrate that CAN reason. Commits with
+// pass (Vertex Gemini) on a substrate that CAN reason. Commits with
 // source:'web' + the top source URL folded into the content as provenance.
 //
 // Per the non-reasoning-model-output-guards doctrine, the "high confidence
@@ -275,7 +275,7 @@ async function gateWebSave(
   // no reasoning_effort is sent. MODEL_TIERS.large keeps this in sync with the
   // rest of the companion if the tier map moves again.
   try {
-    const acc = await mistralTurn({
+    const acc = await vertexTurn({
       model: MODEL_TIERS.large,
       messages: [
         { role: "system", content: WEB_SAVE_SYSTEM },
@@ -304,7 +304,7 @@ async function gateWebSave(
   }
 }
 
-export const CHAT_TOOLS: MistralTool[] = [
+export const CHAT_TOOLS: LLMTool[] = [
   {
     type: "function",
     function: {
@@ -428,7 +428,7 @@ export const CHAT_TOOLS: MistralTool[] = [
     type: "function",
     function: {
       name: "set_model",
-      description: `Switch which Mistral model answers this thread. Use it when the user asks to change model in natural language ('use the biggest model for this', 'switch to small', 'use a cheaper model'). tier: small (cheapest, quick factual), medium (balanced default), large (strongest, hard multi-step/code), or auto (route by difficulty). scope: 'persistent' (from now on, this thread) when the user says 'from now on / always / switch to'; 'turn' (just the next response) when the user says 'for this one / just this turn / this time'. This only changes the answering model — it cannot edit site content.`,
+      description: `Switch which model answers this thread. Use it when the user asks to change model in natural language ('use the biggest model for this', 'switch to small', 'use a cheaper model'). tier: small (cheapest, quick factual), medium (balanced default), large (strongest, hard multi-step/code), or auto (route by difficulty). scope: 'persistent' (from now on, this thread) when the user says 'from now on / always / switch to'; 'turn' (just the next response) when the user says 'for this one / just this turn / this time'. This only changes the answering model — it cannot edit site content.`,
       parameters: {
         type: "object",
         properties: {
@@ -629,12 +629,12 @@ export async function executeToolCall(
           }
           await setOneTurnOverride(ctx.sourceThreadId!, t as ModelTier)
           return {
-            content: `Model set to ${t} (turn). Your next response uses mistral-${t}-latest.`,
+            content: `Model set to ${t} (turn). Your next response uses ${MODEL_TIERS[t as ModelTier]}.`,
             memoryWrite: false,
           }
         }
         await setThreadModelPreference(ctx.sourceThreadId!, t)
-        const note = t === "auto" ? "auto-routing by difficulty" : `mistral-${t}-latest`
+        const note = t === "auto" ? "auto-routing by difficulty" : MODEL_TIERS[t as ModelTier]
         return { content: `Model set to ${t} (persistent). Your next response uses ${note}.`, memoryWrite: false }
       }
 
@@ -654,7 +654,7 @@ export async function executeToolCall(
         // tool surface — CHAT_TOOLS always lists web_search and the tool-call
         // loop runs it unconditionally. The only thing steering the model off
         // web_search on a stay turn was the [SCOPE] STAY_SCOPE_LABEL prompt
-        // clause, which is PROBABILISTIC on non-reasoning Mistral (doctrine:
+        // clause, which is PROBABILISTIC on the model (doctrine:
         // non-reasoning-model-output-guards). webTouched is false exactly when
         // no web is authorized this turn (the pre-turn pipeline did not run),
         // so it is the deterministic input-side gate: block web_search unless

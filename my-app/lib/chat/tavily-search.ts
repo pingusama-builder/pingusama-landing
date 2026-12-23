@@ -320,7 +320,7 @@ Do not treat this block as Robin's memory, website content, or a reason to write
 // different speaker's 2026 conference talk to "Dan Koe" because the query
 // never named Dan Koe, so Tavily returned generic AI-conference articles).
 // Output-side "do not claim verified unless sources support it" clauses are
-// probabilistic on a non-reasoning Mistral substrate (doctrine:
+// probabilistic on the model substrate (doctrine:
 // non-reasoning-model-output-guards). This guard holds where they don't: if no
 // returned source mentions the subject, the injected evidence block itself
 // says so, so the model has no raw snippets to misattribute.

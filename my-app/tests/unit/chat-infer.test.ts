@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 
 // Mock the Mistral client — capture the two passes' return values.
 const mistralMock = vi.hoisted(() => ({ turn: vi.fn() }))
-vi.mock("@/lib/chat/mistral", () => ({ mistralTurn: mistralMock.turn }))
+vi.mock("@/lib/chat/vertex", () => ({ vertexTurn: mistralMock.turn }))
 
 // Mock the data layer — track saves + stamps.
 const dbMock = vi.hoisted(() => ({

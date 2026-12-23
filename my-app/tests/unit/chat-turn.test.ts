@@ -34,8 +34,8 @@ vi.mock("@/lib/chat/models", () => ({
 }))
 const awarenessMock = vi.hoisted(() => ({ buildSiteContext: vi.fn() }))
 const mistralMock = vi.hoisted(() => ({
-  mistralStream: vi.fn(),
-  mistralTurn: vi.fn(),
+  vertexStream: vi.fn(),
+  vertexTurn: vi.fn(),
   reasoningEffortForModel: vi.fn(),
 }))
 const tavilyMock = vi.hoisted(() => ({
@@ -75,9 +75,9 @@ vi.mock("@/lib/chat/awareness", () => ({
   refreshAwareness: vi.fn(),
   readCode: vi.fn(),
 }))
-vi.mock("@/lib/chat/mistral", () => ({
-  mistralStream: mistralMock.mistralStream,
-  mistralTurn: mistralMock.mistralTurn,
+vi.mock("@/lib/chat/vertex", () => ({
+  vertexStream: mistralMock.vertexStream,
+  vertexTurn: mistralMock.vertexTurn,
   reasoningEffortForModel: mistralMock.reasoningEffortForModel,
 }))
 vi.mock("@/lib/chat/tavily-search", () => ({
@@ -182,7 +182,7 @@ describe("runChatTurn — suggestion pause (pause-before-synthesize)", () => {
       threadId: "t-new", userMessageId: "m-user", reason: "external-prerequisites",
       subject: "Kubernetes", messageText: "which are the prerequisites for Kubernetes?",
     })
-    expect(mistralMock.mistralStream).not.toHaveBeenCalled()
+    expect(mistralMock.vertexStream).not.toHaveBeenCalled()
     expect(tavilyMock.searchWeb).not.toHaveBeenCalled()
     // The suggestion turn does NOT consume the one-turn override or run the
     // hybrid classifier (no synthesis → no model resolution).
@@ -194,7 +194,7 @@ describe("runChatTurn — suggestion pause (pause-before-synthesize)", () => {
     setupOk()
     process.env.TAVILY_API_KEY = "tvly-test"
     webTriggerMock.detectExternalVerificationNeed.mockReturnValue({ suggested: false })
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("site-first answer")
       return { role: "assistant", content: "site-first answer", tool_calls: [], finish_reason: "stop" }
     })
@@ -210,14 +210,14 @@ describe("runChatTurn — suggestion pause (pause-before-synthesize)", () => {
     expect(webTriggerMock.detectExternalVerificationNeed).toHaveBeenCalledTimes(1)
     expect(chatMock.insertPendingChoice).not.toHaveBeenCalled()
     expect(tavilyMock.searchWeb).not.toHaveBeenCalled()
-    expect(mistralMock.mistralStream).toHaveBeenCalled()
+    expect(mistralMock.vertexStream).toHaveBeenCalled()
   })
 
   it("auto + key missing → detection never runs, no pause, site-first synthesis (no silent search)", async () => {
     setupOk()
     // No TAVILY_API_KEY
     webTriggerMock.detectExternalVerificationNeed.mockReturnValue({ suggested: true })
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("site-first")
       return { role: "assistant", content: "site-first", tool_calls: [], finish_reason: "stop" }
     })
@@ -228,7 +228,7 @@ describe("runChatTurn — suggestion pause (pause-before-synthesize)", () => {
     expect(webTriggerMock.detectExternalVerificationNeed).not.toHaveBeenCalled()
     expect(tavilyMock.searchWeb).not.toHaveBeenCalled()
     expect(chatMock.insertPendingChoice).not.toHaveBeenCalled()
-    expect(mistralMock.mistralStream).toHaveBeenCalled()
+    expect(mistralMock.vertexStream).toHaveBeenCalled()
   })
 })
 
@@ -252,7 +252,7 @@ describe("runChatTurn — resume contract (idempotent + httpError mapping)", () 
     })
     expect(result).toEqual({ kind: "httpError", status: 404, error: "Choice no longer pending" })
     expect(chatMock.resolvePendingChoice).not.toHaveBeenCalled()
-    expect(mistralMock.mistralStream).not.toHaveBeenCalled()
+    expect(mistralMock.vertexStream).not.toHaveBeenCalled()
   })
 
   it("re-resume an already-resolved pending → {kind:httpError, status:409}, no resolve, no synthesis", async () => {
@@ -264,7 +264,7 @@ describe("runChatTurn — resume contract (idempotent + httpError mapping)", () 
     })
     expect(result).toEqual({ kind: "httpError", status: 409, error: "Choice no longer pending" })
     expect(chatMock.resolvePendingChoice).not.toHaveBeenCalled()
-    expect(mistralMock.mistralStream).not.toHaveBeenCalled()
+    expect(mistralMock.vertexStream).not.toHaveBeenCalled()
   })
 
   it("resume with an invalid choice → {kind:httpError, status:400}", async () => {
@@ -298,7 +298,7 @@ describe("runChatTurn — resume contract (idempotent + httpError mapping)", () 
       { id: "m-user", thread_id: "t-resume", role: "user", content: "which are the prerequisites for Kubernetes?", tool_calls: null, created_at: "2026-07-19" },
     ])
     let capturedSystem = ""
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       capturedSystem = opts.messages[0].content
       opts.onContent?.("site-scoped answer")
       return { role: "assistant", content: "site-scoped answer", tool_calls: [], finish_reason: "stop" }
@@ -339,7 +339,7 @@ describe("runChatTurn — resume contract (idempotent + httpError mapping)", () 
       { id: "m-user", thread_id: "t-resume", role: "user", content: "which are the prerequisites for Kubernetes?", tool_calls: null, created_at: "2026-07-19" },
     ])
     let call = 0
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       call += 1
       if (call === 1) {
         return {
@@ -392,7 +392,7 @@ describe("runChatTurn — resume contract (idempotent + httpError mapping)", () 
     tavilyMock.subjectInSources.mockReturnValue(true)
     tavilyMock.extractPages.mockResolvedValue({ pages: [], failed: [] })
     tavilyMock.formatWebEvidenceGuarded.mockReturnValue("[EVIDENCE]")
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       opts.onContent?.("audited answer")
       return { role: "assistant", content: "audited answer", tool_calls: [], finish_reason: "stop" }
     })
@@ -432,7 +432,7 @@ describe("runChatTurn — capture-by-model-call-visibility (audit ordering invar
     tavilyMock.extractPages.mockResolvedValue({ pages: [], failed: [] })
     tavilyMock.formatWebEvidenceGuarded.mockReturnValue("[EVIDENCE]")
     let call = 0
-    mistralMock.mistralStream.mockImplementation(async (opts: any) => {
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
       call += 1
       if (call === 1) {
         return {
