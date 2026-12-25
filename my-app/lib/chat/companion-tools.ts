@@ -108,14 +108,20 @@ export const COMPANION_TOOLS: LLMTool[] = [
     function: {
       name: "set_model",
       description:
-        "Switch which model answers this companion thread. tier: small (quick), medium (balanced), large (strongest for a full review), or auto. scope: 'persistent' (from now on, this thread) or 'turn' (just the next response). This only changes the answering model — it cannot edit the post.",
+        "Switch which model / tier / reasoning gear answers this companion thread. tier or model accepts 'auto' (adapt by scope & mode), 'small' (fast, low thinking), 'medium' (balanced, medium thinking), 'large' (deepest, high thinking), a Vertex Gemini model ID (e.g. 'gemini-4-hydrogen', 'gemini-4-argon'), or shorthand ('hydrogen', 'argon', 'neon'). scope: 'persistent' (from now on, this thread) or 'turn' (just the next response). This only changes the answering model — it cannot edit the post.",
       parameters: {
         type: "object",
         properties: {
-          tier: { type: "string", enum: ["small", "medium", "large", "auto"] },
+          tier: {
+            type: "string",
+            description: "Model tier ('auto', 'small', 'medium', 'large') or Vertex Gemini model ID / shorthand (e.g. 'gemini-4-argon', 'argon', 'hydrogen').",
+          },
+          model: {
+            type: "string",
+            description: "Optional explicit Vertex Gemini model ID or shorthand.",
+          },
           scope: { type: "string", enum: ["persistent", "turn"] },
         },
-        required: ["tier"],
       },
     },
   },

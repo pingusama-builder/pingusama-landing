@@ -53,12 +53,20 @@ import {
   DEFAULT_TIER,
   type ModelTier,
   type ModelPreference,
+  type ReasoningEffort,
+  type ReasoningPreference,
 } from "@/lib/chat/models"
 import {
   vertexStream,
   reasoningEffortForModel,
   type LLMMessage,
 } from "@/lib/chat/vertex"
+import {
+  isLegacyModelTier,
+  isValidModelPreference,
+  isValidVertexModelId,
+  remapVertexModel,
+} from "@/lib/chat/model-catalog"
 import { rowToLLM } from "@/lib/chat/messages"
 
 // ── Interface (the test surface) ────────────────────────────────────────────
@@ -68,6 +76,7 @@ export type ChatRequestBody = {
   threadId?: string
   message?: string
   modelPreference?: ModelPreference
+  reasoningEffort?: ReasoningPreference
   webMode?: "auto" | "on" | "off"
   webEnabled?: boolean // legacy boolean alias → on/off
   sourceChoice?: SourceChoice // resume: the user's approve/decline
@@ -83,7 +92,7 @@ export type TurnInput = {
 export type TurnEvent =
   | { type: "thread"; threadId: string }
   | { type: "web_phase"; phase: "rewriting" | "searching" | "reading" | "done" }
-  | { type: "model"; tier: ModelTier; modelId: string; reason: string }
+  | { type: "model"; tier: ModelTier; modelId: string; reason: string; effort?: ReasoningEffort }
   | { type: "web_status"; status: "unavailable"; reason: string }
   | { type: "web_status"; status: "empty"; query: string }
   | { type: "web_status"; status: "subject_absent"; subject: string; query: string }
@@ -131,6 +140,18 @@ const WEB_BUDGET_PAGES = 8000
 // Soft deadline guarding Vercel Hobby's 60s maxDuration. The signal propagates
 // to vertexStream; on abort the partial answer is persisted (graceful degrade).
 const SOFT_DEADLINE_MS = 55_000
+
+function parseManualEffort(raw: unknown): ReasoningEffort | undefined {
+  return raw === "minimal" || raw === "low" || raw === "medium" || raw === "high"
+    ? raw
+    : undefined
+}
+
+function defaultEffortForTier(tier: ModelTier): ReasoningEffort {
+  if (tier === "small") return "low"
+  if (tier === "large") return "high"
+  return "medium"
+}
 
 // Scope label appended to the system prompt on a declined (stay) resume turn,
 // so the model states the answer is from site/existing context and may not
@@ -325,9 +346,13 @@ export async function runChatTurn(input: TurnInput): Promise<TurnResult> {
       else modelPreference = t.model_preference ?? "auto"
     }
     if (!threadId) {
-      const t = await createThread(message.slice(0, 60))
+      const initialPref =
+        isValidModelPreference(body.modelPreference) && body.modelPreference !== "auto"
+          ? body.modelPreference
+          : undefined
+      const t = await createThread(message.slice(0, 60), initialPref)
       threadId = t.id
-      modelPreference = t.model_preference ?? "auto"
+      modelPreference = t.model_preference ?? initialPref ?? "auto"
     }
   }
 
@@ -401,13 +426,40 @@ export async function runChatTurn(input: TurnInput): Promise<TurnResult> {
   // tier (best synthesis, reusing the env-rerouted reasoning model).
   const override = await consumeOneTurnOverride(threadId)
   let tier: ModelTier = DEFAULT_TIER
+  let explicitModelId: string | null = null
   let reason = `default (${DEFAULT_TIER})`
   if (override) {
-    tier = override
-    reason = `override (${override})`
+    if (isLegacyModelTier(override)) {
+      tier = override
+      reason = `override (${override})`
+    } else if (isValidVertexModelId(override)) {
+      explicitModelId = remapVertexModel(override).model
+      tier = webTurn ? "large" : bandToTier((await classifyDifficultyHybrid(message)).band)
+      reason =
+        explicitModelId === override
+          ? `override (${explicitModelId})`
+          : `override (${override} → ${explicitModelId})`
+    } else {
+      const { band } = await classifyDifficultyHybrid(message)
+      tier = bandToTier(band)
+      reason = `auto → ${tier} (${band})`
+    }
   } else if (modelPreference && modelPreference !== "auto") {
-    tier = modelPreference
-    reason = `pinned (${modelPreference})`
+    if (isLegacyModelTier(modelPreference)) {
+      tier = modelPreference
+      reason = `pinned (${modelPreference})`
+    } else if (isValidVertexModelId(modelPreference)) {
+      explicitModelId = remapVertexModel(modelPreference).model
+      tier = webTurn ? "large" : bandToTier((await classifyDifficultyHybrid(message)).band)
+      reason =
+        explicitModelId === modelPreference
+          ? `pinned (${explicitModelId})`
+          : `pinned (${modelPreference} → ${explicitModelId})`
+    } else {
+      const { band } = await classifyDifficultyHybrid(message)
+      tier = bandToTier(band)
+      reason = `auto → ${tier} (${band})`
+    }
   } else {
     const { band } = await classifyDifficultyHybrid(message)
     tier = bandToTier(band)
@@ -416,7 +468,7 @@ export async function runChatTurn(input: TurnInput): Promise<TurnResult> {
   if (webTurn) {
     tier = "large" // force best synthesis for web-research turns
   }
-  const modelId = MODEL_TIERS[tier] ?? MODEL_TIERS[DEFAULT_TIER]
+  const modelId = explicitModelId ?? MODEL_TIERS[tier] ?? MODEL_TIERS[DEFAULT_TIER]
 
   // ── System prompt (built after webTurn so the newest-post auto-inject loads
   // only on ordinary non-web chat). The post body is injected ONLY on a "new
@@ -433,6 +485,8 @@ export async function runChatTurn(input: TurnInput): Promise<TurnResult> {
   const baseSystemPrompt = scopeLabel
     ? `${buildSystemPrompt({ siteContext, memories, postUnderDiscussion })}\n\n[SCOPE] ${scopeLabel}`
     : buildSystemPrompt({ siteContext, memories, postUnderDiscussion })
+
+  const manualEffort = parseManualEffort(body.reasoningEffort)
 
   // Hand off to the streaming producer. It pushes events (including live
   // content deltas from inside the vertexStream onContent callback) to the
@@ -451,7 +505,9 @@ export async function runChatTurn(input: TurnInput): Promise<TurnResult> {
       baseSystemPrompt,
       tier,
       modelId,
+      explicitModel: Boolean(explicitModelId),
       reason,
+      manualEffort,
     },
     push,
     close
@@ -471,7 +527,9 @@ type StreamCtx = {
   baseSystemPrompt: string
   tier: ModelTier
   modelId: string
+  explicitModel: boolean
   reason: string
+  manualEffort?: ReasoningEffort
 }
 
 // The streaming producer. Runs detached alongside the route's consumer of the
@@ -538,34 +596,49 @@ async function runChatTurnProducer(ctx: StreamCtx, push: (e: TurnEvent) => void,
       webEvidence = formatWebEvidenceGuarded(merged, webSubject, pages)
     }
 
-    // ── Co-adaptive effort + budget (web turns) ───────────────────────
-    // guard/empty → low + 1500; snippets → medium + 4000; full pages →
-    // high + 8000. reasoning_effort is sent only when the resolved large
-    // model supports thinking levels (Vertex Gemini); the effort becomes the
-    // request's thinkingLevel.
+    // ── Co-adaptive effort + budget (web & non-web turns) ───────────────
+    // Manual reasoningEffort ("minimal"|"low"|"medium"|"high") wins when set.
+    // Otherwise:
+    //  • web turns co-adapt to evidence load: guard/empty → low + 1500;
+    //    snippets → medium + 4000; full pages → high + 8000.
+    //  • non-web turns co-adapt to the resolved tier: small → low, medium →
+    //    medium, large → high (gated on reasoningEffortForModel so non-reasoning
+    //    test mocks continue to receive undefined).
     const subjectMatch =
       merged.sources.length === 0 || subjectInSources(merged, webSubject)
-    let effort: string | undefined
+    const reasoningCapable = !!reasoningEffortForModel(ctx.modelId)
+    let effort: ReasoningEffort | undefined
     let webMaxTokens = BASE_MAX_TOKENS
     let modelReason = ctx.reason
     if (ctx.webTurn) {
       const guardOrEmpty =
         merged.sources.length === 0 || (webSubject != null && !subjectMatch)
+      let autoWebEffort: ReasoningEffort
       if (guardOrEmpty) {
-        effort = "low"
+        autoWebEffort = "low"
         webMaxTokens = WEB_BUDGET_GUARD
       } else if (pages.length > 0) {
-        effort = "high"
+        autoWebEffort = "high"
         webMaxTokens = WEB_BUDGET_PAGES
       } else {
-        effort = "medium"
+        autoWebEffort = "medium"
         webMaxTokens = WEB_BUDGET_SNIPPETS
       }
-      const reasoningCapable = !!reasoningEffortForModel(ctx.modelId)
-      if (!reasoningCapable) effort = undefined
-      modelReason = reasoningCapable
-        ? `web → large (reasoning, effort: ${effort})`
-        : "web → large (non-reasoning)"
+      if (reasoningCapable) {
+        effort = ctx.manualEffort ?? autoWebEffort
+        const webTarget = ctx.explicitModel ? ctx.modelId : "large"
+        modelReason = ctx.manualEffort
+          ? `web → ${webTarget} (reasoning, effort: ${effort}, manual)`
+          : `web → ${webTarget} (reasoning, effort: ${effort})`
+      } else {
+        effort = undefined
+        modelReason = ctx.explicitModel ? `web → ${ctx.modelId} (non-reasoning)` : "web → large (non-reasoning)"
+      }
+    } else if (reasoningCapable) {
+      effort = ctx.manualEffort ?? defaultEffortForTier(ctx.tier)
+      modelReason = ctx.manualEffort
+        ? `${ctx.reason} · effort: ${effort} (manual)`
+        : `${ctx.reason} · effort: ${effort}`
     }
     // Push the pipeline run onto the per-turn audit AFTER effort/budget are
     // known so the run records the co-adaptive synthesis tier. The run is a
@@ -588,7 +661,13 @@ async function runChatTurnProducer(ctx: StreamCtx, push: (e: TurnEvent) => void,
         })
       )
     }
-    push({ type: "model", tier: ctx.tier, modelId: ctx.modelId, reason: modelReason })
+    push({
+      type: "model",
+      tier: ctx.tier,
+      modelId: ctx.modelId,
+      reason: modelReason,
+      ...(effort ? { effort } : {}),
+    })
 
     // ── Web sources / status (after the model event) ──────────────────
     if (ctx.webRequested && ctx.tavilyKeyMissing) {
@@ -662,7 +741,7 @@ async function runChatTurnProducer(ctx: StreamCtx, push: (e: TurnEvent) => void,
         tools: CHAT_TOOLS,
         model: ctx.modelId,
         maxTokens: ctx.webTurn ? webMaxTokens : isFinalGuess ? BASE_FINAL_MAX_TOKENS : BASE_MAX_TOKENS,
-        reasoningEffort: ctx.webTurn ? effort : undefined,
+        reasoningEffort: effort,
         signal: deadlineController.signal,
         onContent: (delta) => {
           lastContent += delta
@@ -677,6 +756,7 @@ async function runChatTurnProducer(ctx: StreamCtx, push: (e: TurnEvent) => void,
       // AccumulatedMessage; previously dropped).
       const telemetry: DebugTelemetry = {
         response_model: acc.response_model ?? null,
+        ...(acc.fallback_from ? { fallback_from: acc.fallback_from } : {}),
         reasoning_effort_sent: acc.reasoning_effort_sent ?? null,
         content_chunk_types: acc.content_chunk_types ?? null,
         reasoning_chars: acc.reasoning_chars ?? null,

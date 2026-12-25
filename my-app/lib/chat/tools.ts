@@ -9,8 +9,13 @@ import {
   type MemoryType,
   type WebResearchRun,
 } from "@/lib/db/chat"
-import type { ModelPreference, ModelTier } from "@/lib/chat/models"
+import type { ModelOverride, ModelTier } from "@/lib/chat/models"
 import { MODEL_TIERS } from "@/lib/chat/models"
+import {
+  isLegacyModelTier,
+  normalizeModelSelectionInput,
+  remapVertexModel,
+} from "@/lib/chat/model-catalog"
 import { refreshAwareness, readCode, type SiteCategory } from "@/lib/chat/awareness"
 import { readPostForTool } from "@/lib/chat/post-read"
 import {
@@ -24,6 +29,7 @@ import {
 } from "@/lib/chat/tavily-search"
 import {
   vertexTurn,
+  reasoningEffortForModel,
   type LLMTool,
 } from "@/lib/chat/vertex"
 
@@ -270,11 +276,10 @@ async function gateWebSave(
   if (!corroborated) {
     return { ok: false, reason: "insufficient corroboration to save a web-derived fact." }
   }
-  // Layer 2 — second-model confidence pass. 2026-11-03: pinned to the same
-  // entitled free-plan model as every tier (ministral-14b, non-reasoning), so
-  // no reasoning_effort is sent. MODEL_TIERS.large keeps this in sync with the
-  // rest of the companion if the tier map moves again.
+  // Layer 2 — second-model confidence pass on Vertex Gemini (medium thinking
+  // when reasoning-capable so multi-source corroboration is checked carefully).
   try {
+    const gateEffort = reasoningEffortForModel(MODEL_TIERS.large) ? "medium" : undefined
     const acc = await vertexTurn({
       model: MODEL_TIERS.large,
       messages: [
@@ -285,6 +290,7 @@ async function gateWebSave(
         },
       ],
       maxTokens: WEB_SAVE_REASONING_MAX_TOKENS,
+      reasoningEffort: gateEffort,
     })
     const parsed = parseGateJson(acc.content)
     const save = parsed?.save === true
@@ -428,14 +434,17 @@ export const CHAT_TOOLS: LLMTool[] = [
     type: "function",
     function: {
       name: "set_model",
-      description: `Switch which model answers this thread. Use it when the user asks to change model in natural language ('use the biggest model for this', 'switch to small', 'use a cheaper model'). tier: small (cheapest, quick factual), medium (balanced default), large (strongest, hard multi-step/code), or auto (route by difficulty). scope: 'persistent' (from now on, this thread) when the user says 'from now on / always / switch to'; 'turn' (just the next response) when the user says 'for this one / just this turn / this time'. This only changes the answering model — it cannot edit site content.`,
+      description: `Switch which model / tier / reasoning gear answers this thread. Use it when the user asks to change model or thinking depth in natural language ('use gemini-4-argon', 'switch to argon for this turn', 'use high reasoning for this', 'switch to small / low thinking'). tier or model accepts 'auto', 'small' (fast, low thinking), 'medium' (balanced, medium thinking), 'large' (deepest, high thinking), a Vertex Gemini model ID (e.g. 'gemini-4-hydrogen', 'gemini-4-argon'), or shorthand ('hydrogen', 'argon', 'neon'). scope: 'persistent' (from now on, this thread) when the user says 'from now on / always / switch to'; 'turn' (just the next response) when the user says 'for this one / just this turn / this time'. This only changes the answering model — it cannot edit site content.`,
       parameters: {
         type: "object",
         properties: {
           tier: {
             type: "string",
-            enum: ["small", "medium", "large", "auto"],
-            description: "Which model tier to use.",
+            description: "Model tier ('auto', 'small', 'medium', 'large') or Vertex Gemini model ID / shorthand (e.g. 'gemini-4-argon', 'argon', 'hydrogen').",
+          },
+          model: {
+            type: "string",
+            description: "Optional explicit Vertex Gemini model ID or shorthand (e.g. 'gemini-4-argon', 'gemini-4-hydrogen', 'argon').",
           },
           scope: {
             type: "string",
@@ -443,7 +452,6 @@ export const CHAT_TOOLS: LLMTool[] = [
             description: "persistent = keep for this thread; turn = just the next response. Defaults to persistent.",
           },
         },
-        required: ["tier"],
       },
     },
   },
@@ -612,30 +620,41 @@ export async function executeToolCall(
       }
 
       case "set_model": {
-        const tier = asString(args.tier)
+        const rawTarget = asString(args.model) || asString(args.tier)
         const scope = asString(args.scope) || "persistent"
-        const TIERS = ["small", "medium", "large", "auto"] as const
         const SCOPES = ["persistent", "turn"] as const
-        if (!TIERS.includes(tier as (typeof TIERS)[number])) {
-          return { content: `Tool error: invalid tier "${tier}".`, memoryWrite: false }
+        const target = normalizeModelSelectionInput(rawTarget)
+        if (!target) {
+          return { content: `Tool error: invalid tier or model "${rawTarget}".`, memoryWrite: false }
         }
         if (!SCOPES.includes(scope as (typeof SCOPES)[number])) {
           return { content: `Tool error: invalid scope "${scope}".`, memoryWrite: false }
         }
-        const t = tier as ModelPreference
+        const resolvedNote =
+          target === "auto"
+            ? "auto-routing by difficulty"
+            : isLegacyModelTier(target)
+              ? MODEL_TIERS[target as ModelTier]
+              : remapVertexModel(target).model
         if (scope === "turn") {
-          if (t === "auto") {
-            return { content: "Tool error: 'auto' is not a valid tier for scope 'turn' (pick small/medium/large).", memoryWrite: false }
+          if (target === "auto") {
+            return {
+              content:
+                "Tool error: 'auto' is not a valid tier for scope 'turn' (pick small/medium/large or a gemini-* model).",
+              memoryWrite: false,
+            }
           }
-          await setOneTurnOverride(ctx.sourceThreadId!, t as ModelTier)
+          await setOneTurnOverride(ctx.sourceThreadId!, target as ModelOverride)
           return {
-            content: `Model set to ${t} (turn). Your next response uses ${MODEL_TIERS[t as ModelTier]}.`,
+            content: `Model set to ${target} (turn). Your next response uses ${resolvedNote}.`,
             memoryWrite: false,
           }
         }
-        await setThreadModelPreference(ctx.sourceThreadId!, t)
-        const note = t === "auto" ? "auto-routing by difficulty" : MODEL_TIERS[t as ModelTier]
-        return { content: `Model set to ${t} (persistent). Your next response uses ${note}.`, memoryWrite: false }
+        await setThreadModelPreference(ctx.sourceThreadId!, target)
+        return {
+          content: `Model set to ${target} (persistent). Your next response uses ${resolvedNote}.`,
+          memoryWrite: false,
+        }
       }
 
       case "web_search": {

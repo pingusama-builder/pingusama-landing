@@ -4,6 +4,7 @@ import { useState, useRef, useCallback, useEffect, useTransition } from "react";
 import {
   listThreadsAction,
   getThreadAction,
+  getAvailableModelsAction,
   setThreadModelPreferenceAction,
   inferFromThreadAction,
   getThreadDebugLogAction,
@@ -11,6 +12,10 @@ import {
   type ThreadSummary,
 } from "@/app/admin/chat/actions";
 import type { ModelPreference } from "@/lib/chat/models";
+import {
+  DEFAULT_CLIENT_VERTEX_MODELS,
+  isValidVertexModelId,
+} from "@/lib/chat/model-catalog";
 import { appendAssistantDelta } from "@/lib/chat/stream-updater";
 import { MarkdownText } from "@/components/MarkdownText";
 import type { WebSource } from "@/lib/chat/tavily-search";
@@ -94,7 +99,12 @@ export default function ChatUI({ initialThreads }: { initialThreads: ThreadSumma
   const [toolLog, setToolLog] = useState<string[]>([]);
   const [modelPref, setModelPref] = useState<ModelPreference>("auto");
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [availableModels, setAvailableModels] = useState<string[]>([...DEFAULT_CLIENT_VERTEX_MODELS]);
   const [liveModel, setLiveModel] = useState<string | null>(null); // tier shown while streaming
+  const [liveModelId, setLiveModelId] = useState<string | null>(null); // resolved Vertex model id
+  const [reasoningPref, setReasoningPref] = useState<"auto" | "minimal" | "low" | "medium" | "high">("auto");
+  const [reasoningMenuOpen, setReasoningMenuOpen] = useState(false);
+  const [liveEffort, setLiveEffort] = useState<string | null>(null);
   const [inferPending, startInferTransition] = useTransition();
   const [inferStatus, setInferStatus] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -161,6 +171,23 @@ export default function ChatUI({ initialThreads }: { initialThreads: ThreadSumma
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, toolLog, pendingChoice]);
 
+  useEffect(() => {
+    if (typeof getAvailableModelsAction !== "function") return;
+    let active = true;
+    getAvailableModelsAction()
+      .then((res) => {
+        if (active && res && Array.isArray(res.models) && res.models.length > 0) {
+          setAvailableModels(res.models);
+        }
+      })
+      .catch(() => {
+        /* keep default catalog */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Esc on the inline source-choice = Stay on this site (a11y, round-7 §5).
   // Not a modal, so no focus trap — just a key shortcut on the active choice.
   useEffect(() => {
@@ -183,6 +210,8 @@ export default function ChatUI({ initialThreads }: { initialThreads: ThreadSumma
       setError(null);
       setToolLog([]);
       setLiveModel(null);
+      setLiveModelId(null);
+      setLiveEffort(null);
       setWebSources([]);
       setWebQuery(null);
       setWebStatus(null);
@@ -214,6 +243,8 @@ export default function ChatUI({ initialThreads }: { initialThreads: ThreadSumma
     setError(null);
     setModelPref("auto");
     setLiveModel(null);
+    setLiveModelId(null);
+    setLiveEffort(null);
     setWebMode("auto");
     setWebSources([]);
     setWebQuery(null);
@@ -227,7 +258,10 @@ export default function ChatUI({ initialThreads }: { initialThreads: ThreadSumma
     if (!activeId || streaming || inferPending) return;
     setInferStatus(null);
     startInferTransition(async () => {
-      const res = await inferFromThreadAction(activeId);
+      const res =
+        reasoningPref === "auto"
+          ? await inferFromThreadAction(activeId)
+          : await inferFromThreadAction(activeId, { effort: reasoningPref });
       if (!res.success) {
         setInferStatus(`Error: ${res.error}`);
         return;
@@ -307,6 +341,8 @@ export default function ChatUI({ initialThreads }: { initialThreads: ThreadSumma
         case "model": {
           const tier = (evt.tier as string) ?? null;
           setLiveModel(tier);
+          setLiveModelId(typeof evt.modelId === "string" ? evt.modelId : null);
+          setLiveEffort(typeof evt.effort === "string" ? evt.effort : null);
           setMessages((prev) => {
             const next = [...prev];
             const last = next[next.length - 1];
@@ -408,7 +444,13 @@ export default function ChatUI({ initialThreads }: { initialThreads: ThreadSumma
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ threadId: activeId, message: text, webMode }),
+        body: JSON.stringify({
+          threadId: activeId,
+          message: text,
+          webMode,
+          modelPreference: modelPref,
+          reasoningEffort: reasoningPref,
+        }),
       });
       // The route returns a plain JSON {threadId, pendingChoice} (not a stream)
       // when the detector PROPOSES external verification — pause-before-
@@ -487,6 +529,8 @@ export default function ChatUI({ initialThreads }: { initialThreads: ThreadSumma
           threadId: activeId,
           sourceChoice: choice,
           pendingChoiceId: pc.id,
+          ...(modelPref !== "auto" ? { modelPreference: modelPref } : {}),
+          ...(reasoningPref !== "auto" ? { reasoningEffort: reasoningPref } : {}),
         }),
       });
       const threadId = await consumeStream(res, activeId);
@@ -562,36 +606,110 @@ export default function ChatUI({ initialThreads }: { initialThreads: ThreadSumma
             <button
               type="button"
               className="chat-model-pill"
-              onClick={() => setModelMenuOpen((o) => !o)}
-              disabled={streaming || !activeId}
+              onClick={() => {
+                setReasoningMenuOpen(false);
+                setModelMenuOpen((o) => !o);
+              }}
+              disabled={streaming}
               aria-haspopup="menu"
               aria-expanded={modelMenuOpen}
-              title="Change the model for this thread"
+              title="Change the model or tier for this thread (works before turn 1 too)"
             >
-              Model: {modelPref === "auto" ? `auto → ${liveModel ?? "medium"}` : modelPref}
+              Model:{" "}
+              {modelPref === "auto"
+                ? `auto → ${liveModel ?? "medium"}`
+                : isValidVertexModelId(modelPref) && liveModelId && liveModelId !== modelPref
+                  ? `${modelPref} → ${liveModelId}`
+                  : modelPref}
             </button>
-            {modelMenuOpen && (
-              <div className="chat-model-menu" role="menu">
-                {(["auto", "small", "medium", "large"] as ModelPreference[]).map((p) => (
+            {modelMenuOpen && (() => {
+              const menuModels =
+                isValidVertexModelId(modelPref) && !availableModels.includes(modelPref)
+                  ? [...availableModels, modelPref]
+                  : availableModels;
+              const selectModelPref = async (p: ModelPreference) => {
+                setModelMenuOpen(false);
+                const prev = modelPref;
+                setModelPref(p);
+                setLiveModelId(null);
+                if (!activeId) return;
+                const res = await setThreadModelPreferenceAction(activeId, p);
+                if (!res.success) {
+                  setModelPref(prev);
+                  setError(res.error);
+                }
+              };
+              return (
+                <div className="chat-model-menu" role="menu">
                   <button
-                    key={p}
                     type="button"
-                    className={`chat-model-option${p === modelPref ? " active" : ""}`}
+                    className={`chat-model-option${modelPref === "auto" ? " active" : ""}`}
                     role="menuitem"
-                    onClick={async () => {
-                      if (!activeId) return;
-                      setModelMenuOpen(false);
-                      const prev = modelPref;
-                      setModelPref(p);
-                      const res = await setThreadModelPreferenceAction(activeId, p);
-                      if (!res.success) {
-                        setModelPref(prev);
-                        setError(res.error);
-                      }
+                    onClick={() => void selectModelPref("auto")}
+                  >
+                    auto (route by difficulty)
+                  </button>
+                  {menuModels.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`chat-model-option${m === modelPref ? " active" : ""}`}
+                      role="menuitem"
+                      onClick={() => void selectModelPref(m as ModelPreference)}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                  {(["small", "medium", "large"] as ModelPreference[]).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      className={`chat-model-option${p === modelPref ? " active" : ""}`}
+                      role="menuitem"
+                      onClick={() => void selectModelPref(p)}
+                    >
+                      {p}
+                      {p === "small"
+                        ? " (low thinking)"
+                        : p === "medium"
+                          ? " (medium thinking)"
+                          : " (high thinking)"}
+                    </button>
+                  ))}
+                </div>
+              );
+            })()}
+          </div>
+          <div className="chat-model-pill-wrap">
+            <button
+              type="button"
+              className="chat-model-pill chat-thinking-pill"
+              onClick={() => {
+                setModelMenuOpen(false);
+                setReasoningMenuOpen((o) => !o);
+              }}
+              disabled={streaming}
+              aria-haspopup="menu"
+              aria-expanded={reasoningMenuOpen}
+              title="Override Vertex Gemini thinkingLevel (or leave on auto)"
+            >
+              Thinking: {reasoningPref === "auto" ? `auto${liveEffort ? ` → ${liveEffort}` : ""}` : reasoningPref}
+            </button>
+            {reasoningMenuOpen && (
+              <div className="chat-model-menu" role="menu">
+                {(["auto", "minimal", "low", "medium", "high"] as const).map((eff) => (
+                  <button
+                    key={eff}
+                    type="button"
+                    className={`chat-model-option${eff === reasoningPref ? " active" : ""}`}
+                    role="menuitem"
+                    onClick={() => {
+                      setReasoningMenuOpen(false);
+                      setReasoningPref(eff);
                     }}
                   >
-                    {p}
-                    {p === "auto" ? " (route by difficulty)" : ""}
+                    {eff}
+                    {eff === "auto" ? " (co-adaptive)" : ""}
                   </button>
                 ))}
               </div>

@@ -50,10 +50,23 @@ describe("setThreadModelPreferenceAction", () => {
     expect(chatMock.setThreadModelPreference).toHaveBeenCalledWith("t1", "large")
   })
 
+  it("accepts explicit Vertex Gemini model IDs (including future aliases)", async () => {
+    authMock.requireAdmin.mockResolvedValue({ id: "admin-1" })
+    chatMock.setThreadModelPreference.mockResolvedValue(undefined)
+    const r1 = await setThreadModelPreferenceAction("t1", "gemini-4-argon")
+    expect(r1.success).toBe(true)
+    expect(chatMock.setThreadModelPreference).toHaveBeenCalledWith("t1", "gemini-4-argon")
+    const r2 = await setThreadModelPreferenceAction("t1", "gemini-4-neon")
+    expect(r2.success).toBe(true)
+    expect(chatMock.setThreadModelPreference).toHaveBeenCalledWith("t1", "gemini-4-neon")
+  })
+
   it("rejects an invalid preference without touching the DB", async () => {
     authMock.requireAdmin.mockResolvedValue({ id: "admin-1" })
     const res = await setThreadModelPreferenceAction("t1", "enormous" as any)
     expect(res.success).toBe(false)
+    const badPath = await setThreadModelPreferenceAction("t1", "../evil" as any)
+    expect(badPath.success).toBe(false)
     expect(chatMock.setThreadModelPreference).not.toHaveBeenCalled()
   })
 

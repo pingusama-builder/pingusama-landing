@@ -4,6 +4,8 @@ import {
   vertexTurn,
   vertexStream,
   clearVertexTokenCache,
+  clearRetiredVertexModels,
+  getConfiguredVertexModels,
   VertexProviderError,
   type LLMTool,
 } from "@/lib/chat/vertex"
@@ -66,11 +68,15 @@ describe("vertex client — request shape, thinking config, parsing", () => {
     }) as unknown as typeof fetch
 
     clearVertexTokenCache()
+    clearRetiredVertexModels()
     delete process.env.GOOGLE_APPLICATION_CREDENTIALS
     delete process.env.GOOGLE_CLOUD_PROJECT
     delete process.env.GCLOUD_PROJECT
     delete process.env.GOOGLE_CLOUD_LOCATION
     delete process.env.GEMINI_MODEL
+    delete process.env.GEMINI_ALT_MODEL
+    delete process.env.GEMINI_MODELS
+    delete process.env.GEMINI_MODEL_ALIASES
     delete process.env.GEMINI_THINKING_LEVEL
     process.env.GOOGLE_SERVICE_ACCOUNT_JSON = TEST_SA
     process.env.VERTEX_DISABLE_USER_ADC = "1"
@@ -84,6 +90,7 @@ describe("vertex client — request shape, thinking config, parsing", () => {
     for (const [k, v] of Object.entries(originalEnv)) process.env[k] = v as string
     vi.clearAllMocks()
     clearVertexTokenCache()
+    clearRetiredVertexModels()
   })
 
   it("calls Vertex global endpoint with service-account auth and the per-call model", async () => {
@@ -150,12 +157,24 @@ describe("vertex client — request shape, thinking config, parsing", () => {
     expect(gen2.maxOutputTokens).toBeGreaterThan(1200)
   })
 
-  it("honors GEMINI_THINKING_LEVEL as the default level", async () => {
+  it("honors GEMINI_THINKING_LEVEL as the default level while keeping tiny <=256 helper calls on MINIMAL", async () => {
     process.env.GEMINI_THINKING_LEVEL = "minimal"
     await vertexTurn({
       model: "gemini-4-hydrogen",
       messages: [{ role: "user", content: "hi" }],
       maxTokens: 1000,
+    })
+    expect(
+      (lastGenerationCall().body.generationConfig as Record<string, unknown>).thinkingConfig
+    ).toEqual({ thinkingLevel: "MINIMAL" })
+
+    // Even when GEMINI_THINKING_LEVEL is raised to "high", a tiny 8-token
+    // 1-word classifier call stays on MINIMAL unless overridden per-call.
+    process.env.GEMINI_THINKING_LEVEL = "high"
+    await vertexTurn({
+      model: "gemini-4-hydrogen",
+      messages: [{ role: "user", content: "classify" }],
+      maxTokens: 8,
     })
     expect(
       (lastGenerationCall().body.generationConfig as Record<string, unknown>).thinkingConfig
@@ -393,5 +412,111 @@ describe("vertex client — request shape, thinking config, parsing", () => {
     await expect(
       vertexTurn({ model: "gemini-4-hydrogen", messages: [{ role: "user", content: "hi" }] })
     ).rejects.toThrow(/credentials or project not set|credentials not configured/)
+  })
+
+  it("remaps retired aliases via GEMINI_MODEL_ALIASES without code changes", async () => {
+    process.env.GEMINI_MODEL_ALIASES = "gemini-4-argon:gemini-4-neon"
+    respondToGeneration = () =>
+      jsonResponse({
+        modelVersion: "gemini-4-neon",
+        candidates: [{ finishReason: "STOP", content: { role: "model", parts: [{ text: "neon ok" }] } }],
+      })
+    const acc = await vertexTurn({
+      model: "gemini-4-argon",
+      messages: [{ role: "user", content: "hi" }],
+      maxTokens: 1000,
+    })
+    expect(lastGenerationCall().url).toContain("/models/gemini-4-neon:generateContent")
+    expect(acc.content).toBe("neon ok")
+    expect(acc.fallback_from).toBe("gemini-4-argon")
+  })
+
+  it("falls back transparently on HTTP 404 retired model and caches the retirement (turn + stream)", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      respondToGeneration = (url) => {
+        if (url.includes("/models/gemini-4-argon:")) {
+          return jsonResponse(
+            { error: { status: "NOT_FOUND", message: "Publisher Model gemini-4-argon was not found" } },
+            404
+          )
+        }
+        if (url.includes(":streamGenerateContent")) {
+          const sse =
+            'data: {"candidates":[{"content":{"role":"model","parts":[{"text":"stream ok"}]},"finishReason":"STOP"}],"modelVersion":"gemini-4-hydrogen"}\n\n'
+          return new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } })
+        }
+        return jsonResponse({
+          modelVersion: "gemini-4-hydrogen",
+          candidates: [{ finishReason: "STOP", content: { role: "model", parts: [{ text: "fallback ok" }] } }],
+        })
+      }
+
+      const acc1 = await vertexTurn({
+        model: "gemini-4-argon",
+        messages: [{ role: "user", content: "hi" }],
+        maxTokens: 1000,
+      })
+      expect(acc1.content).toBe("fallback ok")
+      expect(acc1.fallback_from).toBe("gemini-4-argon")
+      const genUrls1 = calls.filter((c) => c.url !== TOKEN_URL).map((c) => c.url)
+      expect(genUrls1).toHaveLength(2)
+      expect(genUrls1[0]).toContain("/models/gemini-4-argon:generateContent")
+      expect(genUrls1[1]).toContain("/models/gemini-4-hydrogen:generateContent")
+      expect(warnSpy).toHaveBeenCalled()
+
+      // Second call skips the 404 round-trip and hits gemini-4-hydrogen directly.
+      calls = []
+      const acc2 = await vertexStream({
+        model: "gemini-4-argon",
+        messages: [{ role: "user", content: "hi again" }],
+        maxTokens: 1000,
+      })
+      expect(acc2.content).toBe("stream ok")
+      expect(acc2.fallback_from).toBe("gemini-4-argon")
+      const genUrls2 = calls.filter((c) => c.url !== TOKEN_URL).map((c) => c.url)
+      expect(genUrls2).toHaveLength(1)
+      expect(genUrls2[0]).toContain("/models/gemini-4-hydrogen:streamGenerateContent")
+    } finally {
+      warnSpy.mockRestore()
+    }
+  })
+
+  it("also triggers fallback on stream 404 before any SSE bytes are emitted", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      respondToGeneration = (url) => {
+        if (url.includes("/models/gemini-4-argon:")) {
+          return jsonResponse(
+            { error: { status: "NOT_FOUND", message: "Publisher Model gemini-4-argon was not found" } },
+            404
+          )
+        }
+        const sse =
+          'data: {"candidates":[{"content":{"role":"model","parts":[{"text":"recovered stream"}]},"finishReason":"STOP"}],"modelVersion":"gemini-4-hydrogen"}\n\n'
+        return new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } })
+      }
+      const chunks: string[] = []
+      const acc = await vertexStream({
+        model: "gemini-4-argon",
+        messages: [{ role: "user", content: "hi" }],
+        maxTokens: 1000,
+        onContent: (c) => chunks.push(c),
+      })
+      expect(chunks.join("")).toBe("recovered stream")
+      expect(acc.fallback_from).toBe("gemini-4-argon")
+    } finally {
+      warnSpy.mockRestore()
+    }
+  })
+
+  it("builds the configured model catalog with defaults and GEMINI_MODEL_ALIASES rotation", () => {
+    expect(getConfiguredVertexModels({})).toEqual(["gemini-4-hydrogen", "gemini-4-argon"])
+    expect(
+      getConfiguredVertexModels({
+        GEMINI_MODELS: "gemini-4-hydrogen,gemini-4-argon,gemini-4-neon",
+        GEMINI_MODEL_ALIASES: "gemini-4-argon:gemini-4-neon",
+      })
+    ).toEqual(["gemini-4-hydrogen", "gemini-4-neon"])
   })
 })

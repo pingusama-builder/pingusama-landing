@@ -1220,3 +1220,98 @@ describe("POST /api/blog-companion — maxDuration + run_summary (advisor phase 
     }
   })
 })
+
+describe("POST /api/blog-companion — adaptive & manual reasoning effort", () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it("adapts reasoningEffort by scope & reviewMode (sentence→low, section→medium, full/fiction→high)", async () => {
+    const cases = [
+      { body: { scope: "sentence" }, expected: "low" },
+      { body: { scope: "section" }, expected: "medium" },
+      { body: { scope: "full" }, expected: "high" },
+      { body: { scope: "section", reviewMode: "fiction" }, expected: "high" },
+      { body: { scope: "full", reviewMode: "line-edit" }, expected: "low" },
+    ]
+    for (const c of cases) {
+      vi.clearAllMocks()
+      setupOk()
+      const res = await POST(
+        makeRequest({ message: "review", subjectType: "post", subjectKey: "post-1", draft: DRAFT, ...c.body })
+      )
+      const events = await drainSSE(res)
+      expect(mistralMock.vertexStream.mock.calls[0][0].reasoningEffort).toBe(c.expected)
+      expect((events.find((e) => e.type === "model") as any)?.effort).toBe(c.expected)
+    }
+  })
+
+  it("honors manual reasoningEffort override and pre-turn-1 modelPreference", async () => {
+    setupOk()
+    const res = await POST(
+      makeRequest({
+        message: "review",
+        subjectType: "post",
+        subjectKey: "post-1",
+        draft: DRAFT,
+        scope: "full",
+        modelPreference: "small",
+        reasoningEffort: "minimal",
+      })
+    )
+    await drainSSE(res)
+    expect(chatMock.setThreadModelPreference).toHaveBeenCalledWith("c-1", "small")
+    expect(mistralMock.vertexStream.mock.calls[0][0].reasoningEffort).toBe("minimal")
+  })
+
+  it("pins explicit Vertex model (gemini-4-argon) while keeping Thinking auto adaptive by scope and mode", async () => {
+    setupOk()
+    const res1 = await POST(
+      makeRequest({
+        message: "review",
+        subjectType: "post",
+        subjectKey: "post-1",
+        draft: DRAFT,
+        scope: "title",
+        modelPreference: "gemini-4-argon",
+      })
+    )
+    const events1 = await drainSSE(res1)
+    expect(chatMock.setThreadModelPreference).toHaveBeenCalledWith("c-1", "gemini-4-argon")
+    expect(mistralMock.vertexStream.mock.calls[0][0].model).toBe("gemini-4-argon")
+    expect(mistralMock.vertexStream.mock.calls[0][0].reasoningEffort).toBe("low")
+    expect((events1.find((e) => e.type === "model") as any)?.modelId).toBe("gemini-4-argon")
+
+    vi.clearAllMocks()
+    setupOk()
+    chatMock.getOrCreateCompanionThread.mockResolvedValue(threadRow({ model_preference: "gemini-4-argon" }))
+    const res2 = await POST(
+      makeRequest({
+        message: "review",
+        subjectType: "post",
+        subjectKey: "post-1",
+        draft: DRAFT,
+        scope: "section",
+        reviewMode: "fiction",
+      })
+    )
+    await drainSSE(res2)
+    expect(mistralMock.vertexStream.mock.calls[0][0].model).toBe("gemini-4-argon")
+    expect(mistralMock.vertexStream.mock.calls[0][0].reasoningEffort).toBe("high")
+
+    vi.clearAllMocks()
+    setupOk()
+    chatMock.getOrCreateCompanionThread.mockResolvedValue(threadRow({ model_preference: "gemini-4-argon" }))
+    const res3 = await POST(
+      makeRequest({
+        message: "review",
+        subjectType: "post",
+        subjectKey: "post-1",
+        draft: DRAFT,
+        scope: "full",
+        reasoningEffort: "minimal",
+      })
+    )
+    await drainSSE(res3)
+    expect(mistralMock.vertexStream.mock.calls[0][0].model).toBe("gemini-4-argon")
+    expect(mistralMock.vertexStream.mock.calls[0][0].reasoningEffort).toBe("minimal")
+  })
+})

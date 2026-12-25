@@ -2,6 +2,7 @@ import { getCurrentUser, isAdmin } from "@/lib/auth"
 import {
   getCompanionThread,
   getOrCreateCompanionThread,
+  setThreadModelPreference,
   appendMessage,
   getMessages,
   consumeOneTurnOverride,
@@ -21,8 +22,16 @@ import {
   DEFAULT_TIER,
   type ModelTier,
   type ModelPreference,
+  type ReasoningEffort,
+  type ReasoningPreference,
 } from "@/lib/chat/models"
 import { vertexStream, type LLMMessage } from "@/lib/chat/vertex"
+import {
+  isLegacyModelTier,
+  isValidModelPreference,
+  isValidVertexModelId,
+  remapVertexModel,
+} from "@/lib/chat/model-catalog"
 import { rowToLLM } from "@/lib/chat/messages"
 import { detectPseudoToolCall, evaluateTerminalExpectation } from "@/lib/chat/fiction-terminal"
 import type { DraftSnapshot } from "@/lib/blog/proposals"
@@ -70,6 +79,42 @@ function scopeToTier(scope: CompanionScope | undefined): ModelTier {
   if (scope === "full") return "large"
   if (scope === "opening" || scope === "section") return "medium"
   return DEFAULT_TIER
+}
+
+function tierToCompanionEffort(tier: ModelTier): ReasoningEffort {
+  if (tier === "small") return "low"
+  if (tier === "large") return "high"
+  return "medium"
+}
+
+/** Resolve Vertex thinkingLevel for a companion turn:
+ *  1. Explicit manual `reasoningEffort` ("minimal"|"low"|"medium"|"high") wins.
+ *  2. Pinned / overridden tier (`small`→low, `medium`→medium, `large`→high).
+ *  3. Auto task-adaptive routing by `reviewMode` × `scope`:
+ *     - `line-edit` or narrow `title`/`sentence` → `low`
+ *     - `fiction` (multi-constraint structured terminal) or `full` → `high`
+ *     - `opening`/`section`/free-form → `medium` */
+function resolveCompanionEffort(opts: {
+  requested?: ReasoningPreference
+  pinnedOrOverride: boolean
+  tier: ModelTier
+  scope?: CompanionScope
+  reviewMode?: ReviewMode
+}): { effort: ReasoningEffort; manual: boolean } {
+  const req = opts.requested
+  if (req === "minimal" || req === "low" || req === "medium" || req === "high") {
+    return { effort: req, manual: true }
+  }
+  if (opts.pinnedOrOverride) {
+    return { effort: tierToCompanionEffort(opts.tier), manual: false }
+  }
+  if (opts.reviewMode === "line-edit" || opts.scope === "title" || opts.scope === "sentence") {
+    return { effort: "low", manual: false }
+  }
+  if (opts.reviewMode === "fiction" || opts.scope === "full") {
+    return { effort: "high", manual: false }
+  }
+  return { effort: "medium", manual: false }
 }
 
 /** Normalize a proposal for duplicate detection within one response.
@@ -221,6 +266,7 @@ export async function POST(request: Request) {
     scope?: CompanionScope
     reviewMode?: ReviewMode
     modelPreference?: ModelPreference
+    reasoningEffort?: ReasoningPreference
   }
   try {
     body = (await request.json()) as typeof body
@@ -279,13 +325,23 @@ export async function POST(request: Request) {
     }
     modelPreference = t.model_preference ?? "auto"
   } else {
-    // First turn: resolve-or-create by stable subject.
+    // First turn: resolve-or-create by stable subject. Honor a pre-selected
+    // modelPreference chosen in the UI before the thread existed.
     const t = await getOrCreateCompanionThread({
       subjectType: subjectType as "post" | "draft",
       subjectKey,
     })
     threadId = t.id
-    modelPreference = t.model_preference ?? "auto"
+    if (
+      !t.model_preference &&
+      isValidModelPreference(body.modelPreference) &&
+      body.modelPreference !== "auto"
+    ) {
+      await setThreadModelPreference(threadId, body.modelPreference)
+      modelPreference = body.modelPreference
+    } else {
+      modelPreference = t.model_preference ?? "auto"
+    }
   }
 
   // ── Model resolution: override → pinned (≠auto) → scope → default ──
@@ -296,18 +352,54 @@ export async function POST(request: Request) {
   }
   const override = await consumeOneTurnOverride(threadId)
   let tier: ModelTier
+  let explicitModelId: string | null = null
   let reason: string
+  let pinnedOrOverride = false
   if (override) {
-    tier = override
-    reason = `override (${override})`
+    if (isLegacyModelTier(override)) {
+      tier = override
+      reason = `override (${override})`
+      pinnedOrOverride = true
+    } else if (isValidVertexModelId(override)) {
+      tier = scopeToTier(scope)
+      explicitModelId = remapVertexModel(override).model
+      reason =
+        explicitModelId === override
+          ? `override (${explicitModelId})`
+          : `override (${override} → ${explicitModelId})`
+    } else {
+      tier = scopeToTier(scope)
+      reason = `scope → ${tier} (${scope ?? "free-form"})`
+    }
   } else if (modelPreference && modelPreference !== "auto") {
-    tier = modelPreference
-    reason = `pinned (${modelPreference})`
+    if (isLegacyModelTier(modelPreference)) {
+      tier = modelPreference
+      reason = `pinned (${modelPreference})`
+      pinnedOrOverride = true
+    } else if (isValidVertexModelId(modelPreference)) {
+      tier = scopeToTier(scope)
+      explicitModelId = remapVertexModel(modelPreference).model
+      reason =
+        explicitModelId === modelPreference
+          ? `pinned (${explicitModelId})`
+          : `pinned (${modelPreference} → ${explicitModelId})`
+    } else {
+      tier = scopeToTier(scope)
+      reason = `scope → ${tier} (${scope ?? "free-form"})`
+    }
   } else {
     tier = scopeToTier(scope)
     reason = `scope → ${tier} (${scope ?? "free-form"})`
   }
-  const modelId = MODEL_TIERS[tier] ?? MODEL_TIERS[DEFAULT_TIER]
+  const modelId = explicitModelId ?? MODEL_TIERS[tier] ?? MODEL_TIERS[DEFAULT_TIER]
+  const { effort, manual: manualEffort } = resolveCompanionEffort({
+    requested: body.reasoningEffort,
+    pinnedOrOverride,
+    tier,
+    scope,
+    reviewMode,
+  })
+  reason = manualEffort ? `${reason} · effort: ${effort} (manual)` : `${reason} · effort: ${effort}`
 
   // ── Persist the REQUEST only (not the draft) (spec §5.5) ──
   const scopeNote = scope ? ` [scope: ${scope}]` : ""
@@ -370,7 +462,7 @@ export async function POST(request: Request) {
       let turns = 0
       try {
         send({ type: "thread", threadId })
-        send({ type: "model", tier, modelId, reason })
+        send({ type: "model", tier, modelId, effort, reason })
 
         const toolCtx = {
           sourceThreadId: threadId,
@@ -415,6 +507,7 @@ export async function POST(request: Request) {
             tools,
             model: modelId,
             maxTokens: isFinalGuess ? MAX_TOKENS_FINAL : MAX_TOKENS,
+            reasoningEffort: effort,
             signal: request.signal,
             onContent: (delta) => {
               emitted = true

@@ -150,6 +150,7 @@ export async function rewriteSearchQueries(
         { role: "user", content: userPrompt.slice(0, 4000) },
       ],
       maxTokens: REWRITE_MAX_TOKENS,
+      reasoningEffort: "minimal",
     })
     return normalizeRewrite(parseRewriteJson(acc.content), message)
   } catch {

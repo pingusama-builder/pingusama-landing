@@ -21,6 +21,11 @@ import {
 } from "@/lib/db/chat";
 import { refreshAwareness, type SiteCategory } from "@/lib/chat/awareness";
 import { MODEL_PREFERENCES, type ModelPreference } from "@/lib/chat/models";
+import {
+  DEFAULT_PRIMARY_VERTEX_MODEL,
+  getConfiguredVertexModels,
+  isValidVertexModelId,
+} from "@/lib/chat/model-catalog";
 import { inferMemoriesFromThread, type InferenceSummary } from "@/lib/chat/infer";
 
 export interface ThreadSummary {
@@ -110,13 +115,28 @@ export async function refreshAwarenessAction(
   }
 }
 
+export async function getAvailableModelsAction(): Promise<{
+  defaultModel: string;
+  models: string[];
+}> {
+  await requireAdmin();
+  const rawDefault = (process.env.GEMINI_MODEL ?? "").trim();
+  const defaultModel = isValidVertexModelId(rawDefault)
+    ? rawDefault
+    : DEFAULT_PRIMARY_VERTEX_MODEL;
+  return {
+    defaultModel,
+    models: getConfiguredVertexModels(),
+  };
+}
+
 export async function setThreadModelPreferenceAction(
   threadId: string,
   preference: ModelPreference
 ): Promise<{ success: true } | { success: false; error: string }> {
   try {
     await requireAdmin();
-    if (!MODEL_PREFERENCES.includes(preference)) {
+    if (!MODEL_PREFERENCES.includes(preference) && !isValidVertexModelId(preference)) {
       return { success: false, error: `Invalid model preference: ${preference}` };
     }
     await setThreadModelPreference(threadId, preference);
@@ -128,10 +148,13 @@ export async function setThreadModelPreferenceAction(
 
 export async function inferFromThreadAction(
   threadId: string,
-  opts?: { forceFull?: boolean }
+  opts?: { forceFull?: boolean; effort?: "minimal" | "low" | "medium" | "high"; model?: string }
 ): Promise<{ success: true; summary: InferenceSummary } | { success: false; error: string }> {
   try {
     await requireAdmin();
+    if (opts?.model !== undefined && opts.model !== "" && !isValidVertexModelId(opts.model)) {
+      return { success: false, error: `Invalid model: ${opts.model}` };
+    }
     const summary = await inferMemoriesFromThread(threadId, opts);
     return { success: true, summary };
   } catch (err) {

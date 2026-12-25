@@ -239,4 +239,54 @@ describe("inferMemoriesFromThread (incremental checkpoints)", () => {
     expect(pass1Content).toContain("old answer")   // tail context
     expect(summary.scanned).toBe(2) // only the 2 new non-tool messages
   })
+
+  it("defaults Pass 1 to low and Pass 2 to medium thinking, and honors manual effort override", async () => {
+    dbMock.getMessages.mockResolvedValue([
+      msg("user", "I prefer clean dark forest ink rooms"),
+      msg("assistant", "Noted."),
+    ])
+    mistralMock.turn
+      .mockResolvedValueOnce({
+        role: "assistant",
+        content: JSON.stringify([{ type: "user", name: "forest-ink", description: "d", content: "c" }]),
+        tool_calls: [],
+        finish_reason: "stop",
+      })
+      .mockResolvedValueOnce({
+        role: "assistant",
+        content: JSON.stringify([{ type: "user", name: "forest-ink", description: "d", content: "c", verdict: "keep", reason: "ok" }]),
+        tool_calls: [],
+        finish_reason: "stop",
+      })
+    dbMock.saveMemory.mockImplementation(async (input: any) => ({ name: input.name, type: input.type }))
+
+    await inferMemoriesFromThread("t1")
+    expect(mistralMock.turn.mock.calls[0][0].reasoningEffort).toBe("low")
+    expect(mistralMock.turn.mock.calls[1][0].reasoningEffort).toBe("medium")
+
+    vi.clearAllMocks()
+    dbMock.getThread.mockResolvedValue(null)
+    dbMock.listAllMemories.mockResolvedValue([])
+    dbMock.recallMemories.mockResolvedValue([])
+    dbMock.getMessages.mockResolvedValue([
+      msg("user", "I prefer clean dark forest ink rooms"),
+      msg("assistant", "Noted."),
+    ])
+    mistralMock.turn
+      .mockResolvedValueOnce({
+        role: "assistant",
+        content: JSON.stringify([{ type: "user", name: "forest-ink", description: "d", content: "c" }]),
+        tool_calls: [],
+        finish_reason: "stop",
+      })
+      .mockResolvedValueOnce({
+        role: "assistant",
+        content: "[]",
+        tool_calls: [],
+        finish_reason: "stop",
+      })
+    await inferMemoriesFromThread("t1", { effort: "high" })
+    expect(mistralMock.turn.mock.calls[0][0].reasoningEffort).toBe("high")
+    expect(mistralMock.turn.mock.calls[1][0].reasoningEffort).toBe("high")
+  })
 })

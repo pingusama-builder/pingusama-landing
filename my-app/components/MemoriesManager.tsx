@@ -6,11 +6,14 @@ import {
   updateMemoryContentAction,
   refreshAwarenessAction,
   listMemoriesAction,
+  getAvailableModelsAction,
   inferFromThreadAction,
   inferIdleThreadsAction,
   listThreadsAction,
   type ThreadSummary,
 } from "@/app/admin/chat/actions";
+import { DEFAULT_CLIENT_VERTEX_MODELS } from "@/lib/chat/model-catalog";
+import type { SiteCategory } from "@/lib/chat/awareness";
 import type { MemoryRow, MemoryType } from "@/lib/db/chat";
 
 const TYPES: MemoryType[] = ["user", "feedback", "project", "reference", "idea", "site"];
@@ -26,6 +29,11 @@ export default function MemoriesManager({ initialMemories }: { initialMemories: 
   const [showPicker, setShowPicker] = useState(false);
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
   const [inferBanner, setInferBanner] = useState<string | null>(null);
+  const [inferEffort, setInferEffort] = useState<"auto" | "minimal" | "low" | "medium" | "high">("auto");
+  const [inferModel, setInferModel] = useState<string>("default");
+  const [availableModels, setAvailableModels] = useState<string[]>([
+    ...DEFAULT_CLIENT_VERTEX_MODELS,
+  ]);
   const piggybackFired = useRef(false);
 
   const reload = () =>
@@ -73,7 +81,7 @@ export default function MemoriesManager({ initialMemories }: { initialMemories: 
       await reload();
     });
 
-  const refresh = (category?: "blog" | "shelf" | "vault" | "tools" | "code") =>
+  const refresh = (category?: SiteCategory) =>
     startTransition(async () => {
       const res = await refreshAwarenessAction(category);
       setStatus(
@@ -88,7 +96,13 @@ export default function MemoriesManager({ initialMemories }: { initialMemories: 
 
   const inferFrom = (threadId: string) =>
     startTransition(async () => {
-      const res = await inferFromThreadAction(threadId);
+      const opts: { effort?: "minimal" | "low" | "medium" | "high"; model?: string } = {};
+      if (inferEffort !== "auto") opts.effort = inferEffort;
+      if (inferModel !== "default") opts.model = inferModel;
+      const res =
+        Object.keys(opts).length === 0
+          ? await inferFromThreadAction(threadId)
+          : await inferFromThreadAction(threadId, opts);
       if (res.success) {
         const { saved, dropped, skipped } = res.summary;
         setInferBanner(
@@ -102,6 +116,23 @@ export default function MemoriesManager({ initialMemories }: { initialMemories: 
       setShowPicker(false);
       await reload();
     });
+
+  useEffect(() => {
+    if (typeof getAvailableModelsAction !== "function") return;
+    let active = true;
+    getAvailableModelsAction()
+      .then((res) => {
+        if (active && res && Array.isArray(res.models) && res.models.length > 0) {
+          setAvailableModels(res.models);
+        }
+      })
+      .catch(() => {
+        /* keep default catalog */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // On-mount piggyback: infer ≤2 threads idle ≥15 min. Guarded against StrictMode
   // double-invoke. The last_inferred_at stamp + the "unprocessed" selector in
@@ -191,7 +222,7 @@ export default function MemoriesManager({ initialMemories }: { initialMemories: 
                 {siteCat && (
                   <button
                     className="mem-btn ghost"
-                    onClick={() => refresh(siteCat as "blog" | "shelf" | "vault" | "tools" | "code")}
+                    onClick={() => refresh(siteCat as SiteCategory)}
                     disabled={pending}
                   >
                     Refresh
@@ -227,7 +258,34 @@ export default function MemoriesManager({ initialMemories }: { initialMemories: 
         </button>
         {showPicker && (
           <div className="mem-picker">
-            <div className="mem-picker-head">Pick a thread to infer memories from:</div>
+            <div className="mem-picker-head">
+              <span>Pick a thread to infer memories from:</span>{" "}
+              <select
+                aria-label="Inference model"
+                value={inferModel}
+                onChange={(e) => setInferModel(e.target.value)}
+              >
+                <option value="default">model: default</option>
+                {availableModels.map((m) => (
+                  <option key={m} value={m}>
+                    model: {m}
+                  </option>
+                ))}
+              </select>{" "}
+              <select
+                aria-label="Inference reasoning effort"
+                value={inferEffort}
+                onChange={(e) =>
+                  setInferEffort(e.target.value as "auto" | "minimal" | "low" | "medium" | "high")
+                }
+              >
+                <option value="auto">thinking: auto (low → medium)</option>
+                <option value="minimal">thinking: minimal</option>
+                <option value="low">thinking: low</option>
+                <option value="medium">thinking: medium</option>
+                <option value="high">thinking: high</option>
+              </select>
+            </div>
             {threads.length === 0 && <div className="mem-picker-empty">No threads yet.</div>}
             {threads.map((t) => (
               <button

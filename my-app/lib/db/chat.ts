@@ -1,5 +1,5 @@
 import { createServiceClient } from "@/lib/supabase/server"
-import type { ModelPreference, ModelTier } from "@/lib/chat/models"
+import type { ModelOverride, ModelPreference } from "@/lib/chat/models"
 
 // ── Memory + conversation store for the site-aware chatbot ──────────────
 // Service-role only (RLS enabled, no public policies). The bot's writes are
@@ -48,7 +48,7 @@ export interface ChatThread {
   created_at: string
   updated_at: string
   model_preference: ModelPreference | null
-  one_turn_override: ModelTier | null
+  one_turn_override: ModelOverride | null
   last_inferred_at: string | null
   purpose: string
   subject_type: string | null
@@ -57,6 +57,7 @@ export interface ChatThread {
 
 export interface DebugTelemetry {
   response_model?: string | null
+  fallback_from?: string | null
   reasoning_effort_sent?: string | null
   content_chunk_types?: string[] | null
   reasoning_chars?: number | null
@@ -516,7 +517,7 @@ export async function setThreadModelPreference(
 
 export async function setOneTurnOverride(
   threadId: string,
-  tier: ModelTier
+  tier: ModelOverride
 ): Promise<void> {
   const c = client()
   const { error } = await c
@@ -527,7 +528,7 @@ export async function setOneTurnOverride(
 }
 
 /** Read the one-turn override (if any) and clear it, atomically for this turn. */
-export async function consumeOneTurnOverride(threadId: string): Promise<ModelTier | null> {
+export async function consumeOneTurnOverride(threadId: string): Promise<ModelOverride | null> {
   const c = client()
   const { data, error } = await c
     .from("chat_threads")
@@ -535,7 +536,7 @@ export async function consumeOneTurnOverride(threadId: string): Promise<ModelTie
     .eq("id", threadId)
     .maybeSingle()
   handle(error)
-  const row = data as { one_turn_override: ModelTier | null } | null
+  const row = data as { one_turn_override: ModelOverride | null } | null
   const tier = row?.one_turn_override ?? null
   if (tier) {
     const { error: e } = await c

@@ -1,7 +1,15 @@
 "use client"
 
 import { useState, useRef, useCallback, useEffect } from "react"
-import { setThreadModelPreferenceAction } from "@/app/admin/chat/actions"
+import {
+  getAvailableModelsAction,
+  setThreadModelPreferenceAction,
+} from "@/app/admin/chat/actions"
+import type { ModelPreference } from "@/lib/chat/models"
+import {
+  DEFAULT_CLIENT_VERTEX_MODELS,
+  isValidVertexModelId,
+} from "@/lib/chat/model-catalog"
 import {
   validateProposal,
   type Proposal,
@@ -105,6 +113,15 @@ const MODEL_OPTIONS: { value: "auto" | "small" | "medium" | "large"; label: stri
   { value: "large", label: "large" },
 ]
 
+export type CompanionReasoningOption = "auto" | "minimal" | "low" | "medium" | "high"
+const REASONING_OPTIONS: { value: CompanionReasoningOption; label: string }[] = [
+  { value: "auto", label: "thinking: auto" },
+  { value: "minimal", label: "thinking: minimal" },
+  { value: "low", label: "thinking: low" },
+  { value: "medium", label: "thinking: medium" },
+  { value: "high", label: "thinking: high" },
+]
+
 export type ReviewMode = "auto" | "prose" | "fiction" | "line-edit"
 const REVIEW_MODE_OPTIONS: { value: ReviewMode; label: string }[] = [
   { value: "auto", label: "auto" },
@@ -145,9 +162,15 @@ export default function BlogCompanion(props: BlogCompanionProps) {
   const [log, setLog] = useState<string[]>([])
   const [streaming, setStreaming] = useState(false)
   const [modelTier, setModelTier] = useState<string>("")
+  const [liveModelId, setLiveModelId] = useState<string>("")
+  const [liveEffort, setLiveEffort] = useState<string>("")
   const [error, setError] = useState<{ message: string; partial: boolean } | null>(null)
   const [liveRegion, setLiveRegion] = useState("")
-  const [modelValue, setModelValue] = useState<"auto" | "small" | "medium" | "large">("auto")
+  const [modelValue, setModelValue] = useState<ModelPreference>("auto")
+  const [availableModels, setAvailableModels] = useState<string[]>([
+    ...DEFAULT_CLIENT_VERTEX_MODELS,
+  ])
+  const [reasoningValue, setReasoningValue] = useState<CompanionReasoningOption>("auto")
   const [reviewMode, setReviewMode] = useState<ReviewMode>("auto")
   const [visible, setVisible] = useState(true)
   // Reasoning stream (advisor phase B8): the model's thinking tokens stream on
@@ -192,6 +215,23 @@ export default function BlogCompanion(props: BlogCompanionProps) {
     return () => abortRef.current?.abort()
   }, [])
 
+  useEffect(() => {
+    if (typeof getAvailableModelsAction !== "function") return
+    let active = true
+    getAvailableModelsAction()
+      .then((res) => {
+        if (active && res && Array.isArray(res.models) && res.models.length > 0) {
+          setAvailableModels(res.models)
+        }
+      })
+      .catch(() => {
+        /* keep default catalog */
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
   const send = useCallback(
     async (message: string, chosenScope: Scope) => {
       const text = message.trim()
@@ -224,6 +264,8 @@ export default function BlogCompanion(props: BlogCompanionProps) {
             draft,
             scope: chosenScope,
             reviewMode,
+            modelPreference: modelValue,
+            reasoningEffort: reasoningValue,
           }),
           signal: ac.signal,
         })
@@ -262,7 +304,7 @@ export default function BlogCompanion(props: BlogCompanionProps) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [streaming, threadId, subjectType, subjectKey, draft]
+    [streaming, threadId, subjectType, subjectKey, draft, reviewMode, modelValue, reasoningValue]
   )
 
   function markPendingRejected() {
@@ -277,12 +319,23 @@ export default function BlogCompanion(props: BlogCompanionProps) {
       case "thread":
         if (typeof evt.threadId === "string") onThreadReady(evt.threadId)
         break
-      case "model":
+      case "model": {
         setModelTier(String(evt.tier ?? ""))
-        if (evt.tier === "auto" || evt.tier === "small" || evt.tier === "medium" || evt.tier === "large") {
-          setModelValue(evt.tier)
+        setLiveModelId(typeof evt.modelId === "string" ? evt.modelId : "")
+        setLiveEffort(typeof evt.effort === "string" ? evt.effort : "")
+        const reason = String(evt.reason ?? "")
+        if (reason.startsWith("pinned (")) {
+          if (isValidVertexModelId(evt.modelId) && reason.includes(evt.modelId)) {
+            setModelValue(evt.modelId)
+          } else if (
+            (evt.tier === "small" || evt.tier === "medium" || evt.tier === "large") &&
+            reason.startsWith(`pinned (${evt.tier})`)
+          ) {
+            setModelValue(evt.tier)
+          }
         }
         break
+      }
       case "content":
         if (typeof evt.delta === "string") {
           setLines((prev) => appendAssistantDelta(prev, "text", evt.delta as string))
@@ -442,12 +495,18 @@ export default function BlogCompanion(props: BlogCompanionProps) {
     void send(`Take another look at: "${anchor.slice(0, 160)}"`, "sentence")
   }
 
-  async function handleModelChange(value: "auto" | "small" | "medium" | "large") {
-    if (!threadId) return
+  async function handleModelChange(value: ModelPreference) {
     setModelValue(value)
+    setLiveModelId("")
+    if (!threadId) return
     const res = await setThreadModelPreferenceAction(threadId, value)
     if (!res.success) setLiveRegion("Could not change model.")
   }
+
+  const menuModels =
+    isValidVertexModelId(modelValue) && !availableModels.includes(modelValue)
+      ? [...availableModels, modelValue]
+      : availableModels
 
   const open = streaming || lines.length > 0
 
@@ -472,15 +531,34 @@ export default function BlogCompanion(props: BlogCompanionProps) {
       <div className="companion-top">
         <div className="companion-head">
           <span className="companion-title">Writing companion</span>
-          <span className="companion-model">model: {modelTier}</span>
+          <span className="companion-model">
+            model: {isValidVertexModelId(modelValue) ? liveModelId || modelValue : modelTier || modelValue}
+            {liveEffort ? ` · ${liveEffort}` : ""}
+          </span>
           <select
             className="companion-model-select"
             aria-label="Answering model"
             value={modelValue}
-            disabled={streaming || !threadId}
-            onChange={(e) => void handleModelChange(e.target.value as "auto" | "small" | "medium" | "large")}
+            disabled={streaming}
+            onChange={(e) => void handleModelChange(e.target.value as ModelPreference)}
           >
             {MODEL_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+            <optgroup label="Vertex Gemini">
+              {menuModels.map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </optgroup>
+          </select>
+          <select
+            className="companion-effort-select"
+            aria-label="Reasoning effort"
+            value={reasoningValue}
+            disabled={streaming}
+            onChange={(e) => setReasoningValue(e.target.value as CompanionReasoningOption)}
+          >
+            {REASONING_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </select>

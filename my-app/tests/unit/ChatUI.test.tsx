@@ -10,6 +10,7 @@ import ChatUI from "@/components/ChatUI";
 vi.mock("@/app/admin/chat/actions", () => ({
   listThreadsAction: vi.fn(async () => []),
   getThreadAction: vi.fn(async () => ({ thread: null, messages: [] })),
+  getAvailableModelsAction: vi.fn(async () => ({ defaultModel: "gemini-4-hydrogen", models: ["gemini-4-hydrogen", "gemini-4-argon"] })),
   setThreadModelPreferenceAction: vi.fn(async () => ({ success: true })),
   inferFromThreadAction: vi.fn(async () => ({ success: true, summary: { saved: [], dropped: 0, skipped: 0, scanned: 0 } })),
   getThreadDebugLogAction: vi.fn(async () => ({ success: true, log: { thread: { id: "t1", title: "x", created_at: "x", updated_at: "x", model_preference: "auto" }, exportedAt: "x", messages: [] } })),

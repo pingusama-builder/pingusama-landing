@@ -293,6 +293,34 @@ describe("executeToolCall — set_model", () => {
     expect(chatMock.setThreadModelPreference).toHaveBeenCalledWith("t1", "auto")
   })
 
+  it("accepts explicit Vertex Gemini model IDs and shorthand aliases", async () => {
+    chatMock.setThreadModelPreference.mockResolvedValue(undefined)
+    chatMock.setOneTurnOverride.mockResolvedValue(undefined)
+
+    const r1 = await executeToolCall("set_model", JSON.stringify({ model: "gemini-4-argon" }), ctx())
+    expect(r1.content).toMatch(/gemini-4-argon/)
+    expect(chatMock.setThreadModelPreference).toHaveBeenCalledWith("t1", "gemini-4-argon")
+
+    const r2 = await executeToolCall(
+      "set_model",
+      JSON.stringify({ tier: "gemini-4-argon", scope: "turn" }),
+      ctx()
+    )
+    expect(r2.content).toMatch(/turn/i)
+    expect(chatMock.setOneTurnOverride).toHaveBeenCalledWith("t1", "gemini-4-argon")
+
+    const prevAliases = process.env.GEMINI_MODEL_ALIASES
+    process.env.GEMINI_MODEL_ALIASES = "gemini-4-argon:gemini-4-neon"
+    try {
+      const r3 = await executeToolCall("set_model", JSON.stringify({ tier: "argon" }), ctx())
+      expect(r3.content).toMatch(/gemini-4-neon/)
+      expect(chatMock.setThreadModelPreference).toHaveBeenCalledWith("t1", "gemini-4-neon")
+    } finally {
+      if (prevAliases === undefined) delete process.env.GEMINI_MODEL_ALIASES
+      else process.env.GEMINI_MODEL_ALIASES = prevAliases
+    }
+  })
+
   it("rejects an invalid tier (no throw, no DB write)", async () => {
     const res = await executeToolCall("set_model", JSON.stringify({ tier: "enormous" }), ctx())
     expect(res.memoryWrite).toBe(false)

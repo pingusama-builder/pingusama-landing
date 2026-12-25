@@ -15,6 +15,7 @@
 
 import { vertexTurn } from "@/lib/chat/vertex"
 import { MODEL_TIERS } from "@/lib/chat/models"
+import { isValidVertexModelId } from "@/lib/chat/model-catalog"
 import {
   getMessages,
   getThread,
@@ -140,8 +141,10 @@ function titleFrom(rows: ChatMessageRow[]): string {
 
 export async function inferMemoriesFromThread(
   threadId: string,
-  opts?: { forceFull?: boolean }
+  opts?: { forceFull?: boolean; effort?: "minimal" | "low" | "medium" | "high"; model?: string }
 ): Promise<InferenceSummary> {
+  const targetModel =
+    opts?.model && isValidVertexModelId(opts.model) ? opts.model : INFERENCE_MODEL
   const inferredAt = new Date().toISOString()
   const [rows, thread] = await Promise.all([getMessages(threadId), getThread(threadId)])
   const threadTitle = titleFrom(rows)
@@ -167,10 +170,11 @@ export async function inferMemoriesFromThread(
   const existingBlock =
     existing.map((m) => `- ${m.name}: ${m.description}`).join("\n") || "(none)"
 
-  // Pass 1 — extract (generous).
+  // Pass 1 — extract (generous; low thinking by default, or caller override).
   const pass1 = await vertexTurn({
-    model: INFERENCE_MODEL,
+    model: targetModel,
     maxTokens: 2000,
+    reasoningEffort: opts?.effort ?? "low",
     messages: [
       { role: "system", content: PASS1_SYSTEM },
       {
@@ -192,10 +196,11 @@ export async function inferMemoriesFromThread(
   const siteSummary =
     siteMemories.map((m) => `- ${m.name}: ${m.description}`).join("\n") || "(none)"
 
-  // Pass 2 — hygiene gate (strict).
+  // Pass 2 — hygiene gate (strict; medium thinking by default, or caller override).
   const pass2 = await vertexTurn({
-    model: INFERENCE_MODEL,
+    model: targetModel,
     maxTokens: 2000,
+    reasoningEffort: opts?.effort ?? "medium",
     messages: [
       { role: "system", content: PASS2_SYSTEM },
       {

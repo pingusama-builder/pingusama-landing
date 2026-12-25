@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T12:38:21.380Z",
+  "generatedAt": "2026-12-25T07:06:40.530Z",
   "routes": [
     {
       "path": "/admin/afterglow/edit/:slug",
@@ -331,11 +331,13 @@
         "AfterglowHoldType",
         "AfterglowStatus",
         "ATTACHMENT_SUFFIX_ALLOWLIST",
+        "COVER_SUFFIX_ALLOWLIST",
         "EnvelopeError",
         "SECRET_PATTERNS",
         "findSecret",
         "assertNoSecrets",
         "isAllowedAttachmentName",
+        "isCoverImageName",
         "isSafeAttachmentName",
         "safeAttachmentName",
         "attachmentStoragePath",
@@ -345,6 +347,7 @@
         "normalizeProjectRemote",
         "computeDedupeKey",
         "validateAttachmentList",
+        "validateCoverNames",
         "parseAfterglowEnvelope"
       ]
     },
@@ -637,31 +640,36 @@
     {
       "file": "lib/chat/messages.ts",
       "exports": [
-        "rowToMistral"
+        "rowToLLM"
       ]
     },
     {
-      "file": "lib/chat/mistral.ts",
-      "purpose": "Thin client over the Mistral La Plateforme chat completions API.",
+      "file": "lib/chat/model-catalog.ts",
+      "purpose": "Pure, zero-dependency catalog, alias remapper, validator, and retired-model",
       "exports": [
-        "MistralMessage",
-        "MistralToolCall",
-        "MistralTool",
-        "ToolChoice",
-        "AccumulatedMessage",
-        "MISTRAL_ENDPOINT",
-        "isOllamaBackend",
-        "getMistralApiKey",
-        "getMistralModel",
-        "getReasoningEffort",
-        "getReasoningModel",
-        "isReasoningModel",
-        "getNarrowSubstrate",
-        "reasoningEffortForModel",
-        "extractTextContent",
-        "extractReasoningContent",
-        "mistralTurn",
-        "mistralStream"
+        "DirectVertexModel",
+        "LegacyModelTier",
+        "ModelSelection",
+        "ModelOverrideSelection",
+        "DEFAULT_PRIMARY_VERTEX_MODEL",
+        "DEFAULT_ALT_VERTEX_MODEL",
+        "DEFAULT_CLIENT_VERTEX_MODELS",
+        "VERTEX_MODEL_ID_RE",
+        "RETIRED_MODEL_TTL_MS",
+        "isValidVertexModelId",
+        "isLegacyModelTier",
+        "isValidModelPreference",
+        "isValidOneTurnOverride",
+        "parseModelAliases",
+        "resolveAliasChain",
+        "normalizeModelSelectionInput",
+        "markVertexModelRetired",
+        "isVertexModelRetired",
+        "clearRetiredVertexModels",
+        "isModelRetiredHttpError",
+        "getFallbackVertexModel",
+        "remapVertexModel",
+        "getConfiguredVertexModels"
       ]
     },
     {
@@ -669,10 +677,18 @@
       "purpose": "Model registry + difficulty routing for the companion.",
       "exports": [
         "ModelTier",
+        "ModelOverride",
         "ModelPreference",
         "DifficultyBand",
+        "ReasoningEffort",
+        "ReasoningPreference",
         "COMPANION_MODEL",
         "MODEL_TIERS",
+        "TIER_REASONING_EFFORT",
+        "tierToReasoningEffort",
+        "REASONING_PREFERENCES",
+        "isReasoningEffort",
+        "isReasoningPreference",
         "DEFAULT_TIER",
         "MODEL_PREFERENCES",
         "bandToTier",
@@ -746,6 +762,46 @@
         "CHAT_TOOLS",
         "ToolResult",
         "executeToolCall"
+      ]
+    },
+    {
+      "file": "lib/chat/vertex.ts",
+      "purpose": "Thin client over Google Cloud Vertex AI Gemini (REST, zero SDK).",
+      "exports": [
+        "LLMMessage",
+        "LLMToolCall",
+        "LLMTool",
+        "ToolChoice",
+        "AccumulatedMessage",
+        "DEFAULT_VERTEX_MODEL",
+        "DEFAULT_VERTEX_LOCATION",
+        "VertexCredential",
+        "VertexThinkingLevel",
+        "VertexConfig",
+        "VertexProviderError",
+        "defaultGcloudDir",
+        "readGcloudDefaultProject",
+        "parseCredentialRaw",
+        "resolveVertexCredential",
+        "normalizeThinkingLevel",
+        "vertexConfig",
+        "signServiceAccountJwt",
+        "clearVertexTokenCache",
+        "obtainVertexAccessToken",
+        "vertexHeaders",
+        "vertexEndpointUrl",
+        "toVertexSchema",
+        "VertexPart",
+        "VertexContent",
+        "SKIP_THOUGHT_SIGNATURE",
+        "messagesToVertex",
+        "normalizeFinishReason",
+        "ParsedVertexResponse",
+        "parseVertexResponse",
+        "vertexTurn",
+        "vertexStream",
+        "reasoningEffortForModel",
+        "getReasoningModel"
       ]
     },
     {
@@ -1133,27 +1189,57 @@
       "public": false
     },
     {
-      "name": "MISTRAL_API_KEY",
+      "name": "GOOGLE_CLOUD_PROJECT",
       "required": true,
       "public": false
     },
     {
-      "name": "MISTRAL_MODEL",
+      "name": "GOOGLE_CLOUD_LOCATION",
       "required": true,
       "public": false
     },
     {
-      "name": "OLLAMA_BASE_URL",
+      "name": "GEMINI_MODEL",
       "required": true,
       "public": false
     },
     {
-      "name": "OLLAMA_MODEL",
+      "name": "GEMINI_ALT_MODEL",
       "required": true,
       "public": false
     },
     {
-      "name": "OLLAMA_API_KEY",
+      "name": "GEMINI_MODELS",
+      "required": true,
+      "public": false
+    },
+    {
+      "name": "GEMINI_MODEL_ALIASES",
+      "required": true,
+      "public": false
+    },
+    {
+      "name": "GEMINI_THINKING_LEVEL",
+      "required": true,
+      "public": false
+    },
+    {
+      "name": "GEMINI_MAX_TOKENS",
+      "required": true,
+      "public": false
+    },
+    {
+      "name": "GEMINI_INFER_MODEL",
+      "required": true,
+      "public": false
+    },
+    {
+      "name": "GOOGLE_SERVICE_ACCOUNT_JSON",
+      "required": true,
+      "public": false
+    },
+    {
+      "name": "GOOGLE_APPLICATION_CREDENTIALS",
       "required": true,
       "public": false
     },

@@ -240,6 +240,7 @@ export async function decideWebEnabled(
         },
       ],
       maxTokens: 8,
+      reasoningEffort: "minimal",
     })
     const label = parseWebDecision(acc.content)
     // In the borderline branch the heuristic band is "borderline" → a missing

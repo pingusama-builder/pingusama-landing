@@ -493,3 +493,93 @@ describe("runChatTurn — message + thread httpError mapping", () => {
     expect(chatMock.createThread).not.toHaveBeenCalled()
   })
 })
+
+describe("runChatTurn — adaptive & manual reasoning effort gears", () => {
+  beforeEach(() => { vi.clearAllMocks(); delete process.env.TAVILY_API_KEY })
+
+  it("adapts non-web reasoningEffort to the resolved tier (small→low, medium→medium, large→high) on Vertex", async () => {
+    for (const [band, expectedEffort] of [
+      ["easy", "low"],
+      ["medium", "medium"],
+      ["hard", "high"],
+    ] as const) {
+      vi.clearAllMocks()
+      setupOk()
+      mistralMock.reasoningEffortForModel.mockReturnValue("low")
+      modelsMock.classifyDifficultyHybrid.mockResolvedValue({ band, via: "heuristic" })
+      mistralMock.vertexStream.mockImplementation(async (opts: any) => {
+        opts.onContent?.("ok")
+        return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
+      })
+
+      const result = await runChatTurn({ body: { message: "test" }, userId: "admin-1" })
+      expect(result.kind).toBe("stream")
+      if (result.kind !== "stream") return
+      const events = await drain(result.events)
+      expect(mistralMock.vertexStream.mock.calls[0][0].reasoningEffort).toBe(expectedEffort)
+      const modelEvt = events.find((e) => e.type === "model")
+      expect(modelEvt && modelEvt.type === "model" ? modelEvt.effort : null).toBe(expectedEffort)
+    }
+  })
+
+  it("honors manual reasoningEffort override and pre-turn-1 modelPreference", async () => {
+    setupOk()
+    mistralMock.reasoningEffortForModel.mockReturnValue("low")
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
+      opts.onContent?.("ok")
+      return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
+    })
+
+    const result = await runChatTurn({
+      body: { message: "first turn", modelPreference: "large", reasoningEffort: "minimal" },
+      userId: "admin-1",
+    })
+    expect(result.kind).toBe("stream")
+    if (result.kind !== "stream") return
+    await drain(result.events)
+    expect(chatMock.createThread).toHaveBeenCalledWith("first turn", "large")
+    expect(mistralMock.vertexStream.mock.calls[0][0].reasoningEffort).toBe("minimal")
+  })
+
+  it("pins explicit Vertex model (gemini-4-argon) while keeping Thinking auto task-adaptive", async () => {
+    setupOk()
+    mistralMock.reasoningEffortForModel.mockReturnValue("low")
+    modelsMock.classifyDifficultyHybrid.mockResolvedValue({ band: "hard", via: "heuristic" })
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
+      opts.onContent?.("ok")
+      return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
+    })
+
+    const r1 = await runChatTurn({
+      body: { message: "design system", modelPreference: "gemini-4-argon" },
+      userId: "admin-1",
+    })
+    expect(r1.kind).toBe("stream")
+    if (r1.kind !== "stream") return
+    const events1 = await drain(r1.events)
+    expect(chatMock.createThread).toHaveBeenCalledWith("design system", "gemini-4-argon")
+    expect(mistralMock.vertexStream.mock.calls[0][0].model).toBe("gemini-4-argon")
+    expect(mistralMock.vertexStream.mock.calls[0][0].reasoningEffort).toBe("high")
+    const modelEvt1 = events1.find((e) => e.type === "model")
+    expect(modelEvt1 && modelEvt1.type === "model" ? modelEvt1.modelId : null).toBe("gemini-4-argon")
+    expect(modelEvt1 && modelEvt1.type === "model" ? modelEvt1.effort : null).toBe("high")
+
+    vi.clearAllMocks()
+    setupOk()
+    mistralMock.reasoningEffortForModel.mockReturnValue("low")
+    modelsMock.classifyDifficultyHybrid.mockResolvedValue({ band: "easy", via: "heuristic" })
+    mistralMock.vertexStream.mockImplementation(async (opts: any) => {
+      opts.onContent?.("ok")
+      return { role: "assistant", content: "ok", tool_calls: [], finish_reason: "stop" }
+    })
+    const r2 = await runChatTurn({
+      body: { message: "hi", modelPreference: "gemini-4-argon", reasoningEffort: "medium" },
+      userId: "admin-1",
+    })
+    expect(r2.kind).toBe("stream")
+    if (r2.kind !== "stream") return
+    await drain(r2.events)
+    expect(mistralMock.vertexStream.mock.calls[0][0].model).toBe("gemini-4-argon")
+    expect(mistralMock.vertexStream.mock.calls[0][0].reasoningEffort).toBe("medium")
+  })
+})

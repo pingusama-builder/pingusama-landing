@@ -20,9 +20,11 @@ import {
   classifyDifficulty,
   classifyDifficultyHybrid,
   bandToTier,
+  tierToReasoningEffort,
   MODEL_TIERS,
   DEFAULT_TIER,
   MODEL_PREFERENCES,
+  REASONING_PREFERENCES,
 } from "@/lib/chat/models"
 import { DEFAULT_VERTEX_MODEL } from "@/lib/chat/vertex"
 
@@ -79,9 +81,10 @@ describe("classifyDifficultyHybrid", () => {
     expect(vertexMock.vertexTurn).toHaveBeenCalledTimes(1)
     // The classifier call uses the small tier, which resolves to the pinned
     // Vertex Gemini model.
-    const opts = vertexMock.vertexTurn.mock.calls[0][0] as { model?: string }
+    const opts = vertexMock.vertexTurn.mock.calls[0][0] as { model?: string; reasoningEffort?: string }
     expect(opts.model).toBe(MODEL_TIERS.small)
     expect(opts.model).toBe(DEFAULT_VERTEX_MODEL)
+    expect(opts.reasoningEffort).toBe("minimal")
   })
 
   it("falls back to the heuristic band when the small-model call fails", async () => {
@@ -122,9 +125,16 @@ describe("resolveModel priority chain", () => {
   })
 })
 
-describe("MODEL_PREFERENCES", () => {
+describe("MODEL_PREFERENCES & REASONING_PREFERENCES", () => {
   it("lists auto + the three tiers", () => {
     expect(MODEL_PREFERENCES).toEqual(["auto", "small", "medium", "large"])
+  })
+
+  it("maps tiers to distinct reasoning effort gears and exposes manual thinking levels", () => {
+    expect(tierToReasoningEffort("small")).toBe("low")
+    expect(tierToReasoningEffort("medium")).toBe("medium")
+    expect(tierToReasoningEffort("large")).toBe("high")
+    expect(REASONING_PREFERENCES).toEqual(["auto", "minimal", "low", "medium", "high"])
   })
 })
 

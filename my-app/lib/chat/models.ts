@@ -11,20 +11,62 @@
 // now all resolve to the same Vertex model.
 
 import { vertexTurn, DEFAULT_VERTEX_MODEL } from "@/lib/chat/vertex"
+import {
+  type DirectVertexModel,
+  isValidVertexModelId,
+  isValidModelPreference,
+  remapVertexModel,
+} from "@/lib/chat/model-catalog"
+
+export type { DirectVertexModel }
+export { isValidVertexModelId, isValidModelPreference, remapVertexModel }
 
 export type ModelTier = "small" | "medium" | "large"
-export type ModelPreference = "auto" | ModelTier
+export type ModelOverride = ModelTier | DirectVertexModel
+export type ModelPreference = "auto" | ModelTier | DirectVertexModel
 export type DifficultyBand = "easy" | "medium" | "hard"
+export type ReasoningEffort = "minimal" | "low" | "medium" | "high"
+export type ReasoningPreference = "auto" | ReasoningEffort
 
-// The single Vertex AI Gemini model every tier resolves to (verified live on
-// Vertex 2026-12-23: gemini-4-hydrogen, tools + streaming + 1M context).
-// Change this one constant (or set GEMINI_MODEL) to move every tier at once.
+// The single Vertex AI Gemini model every tier resolves to by default (verified
+// live on Vertex 2026-12-23: gemini-4-hydrogen, tools + streaming + 1M context).
+// Optional GEMINI_MODEL_SMALL / _MEDIUM / _LARGE overrides allow splitting
+// tiers onto distinct Vertex aliases without code edits.
 export const COMPANION_MODEL = process.env.GEMINI_MODEL || DEFAULT_VERTEX_MODEL
 
 export const MODEL_TIERS: Record<ModelTier, string> = {
-  small: COMPANION_MODEL,
-  medium: COMPANION_MODEL,
-  large: COMPANION_MODEL,
+  small: process.env.GEMINI_MODEL_SMALL || COMPANION_MODEL,
+  medium: process.env.GEMINI_MODEL_MEDIUM || COMPANION_MODEL,
+  large: process.env.GEMINI_MODEL_LARGE || COMPANION_MODEL,
+}
+
+// On a single reasoning substrate, tiers shift Vertex thinkingLevel gears:
+// small (quick factual / line edit) → low; medium (focused synthesis) → medium;
+// large (architecture / code / full-draft & fiction review) → high.
+export const TIER_REASONING_EFFORT: Record<ModelTier, ReasoningEffort> = {
+  small: "low",
+  medium: "medium",
+  large: "high",
+}
+
+export function tierToReasoningEffort(tier: ModelTier): ReasoningEffort {
+  return TIER_REASONING_EFFORT[tier] ?? "medium"
+}
+
+export const REASONING_PREFERENCES: ReasoningPreference[] = [
+  "auto",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+]
+
+export function isReasoningEffort(value: unknown): value is ReasoningEffort {
+  return value === "minimal" || value === "low" || value === "medium" || value === "high"
+}
+
+export function isReasoningPreference(value: unknown): value is ReasoningPreference {
+  return value === "auto" || isReasoningEffort(value)
 }
 
 export const DEFAULT_TIER: ModelTier = "medium"
@@ -109,6 +151,7 @@ export async function classifyDifficultyHybrid(message: string): Promise<{
         { role: "user", content: message.slice(0, 1000) },
       ],
       maxTokens: 8,
+      reasoningEffort: "minimal",
     })
     const label = parseBand(acc.content)
     if (label) return { band: label, via: "small-model" }
@@ -120,16 +163,28 @@ export async function classifyDifficultyHybrid(message: string): Promise<{
 
 export function resolveModel(opts: {
   preference?: ModelPreference | null
-  override?: ModelTier | null
+  override?: ModelOverride | null
   message: string
 }): { tier: ModelTier; modelId: string; reason: string } {
   const override = opts.override ?? null
   if (override && (override === "small" || override === "medium" || override === "large")) {
     return { tier: override, modelId: MODEL_TIERS[override], reason: `override (${override})` }
   }
+  if (override && isValidVertexModelId(override)) {
+    const h = classifyDifficulty(opts.message)
+    const tier = bandToTier(h.band)
+    const modelId = remapVertexModel(override).model
+    return { tier, modelId, reason: `override (${modelId})` }
+  }
   const pref = opts.preference ?? "auto"
   if (pref === "small" || pref === "medium" || pref === "large") {
     return { tier: pref, modelId: MODEL_TIERS[pref], reason: `pinned (${pref})` }
+  }
+  if (isValidVertexModelId(pref)) {
+    const h = classifyDifficulty(opts.message)
+    const tier = bandToTier(h.band)
+    const modelId = remapVertexModel(pref).model
+    return { tier, modelId, reason: `pinned (${modelId})` }
   }
   if (pref === "auto") {
     // Synchronous path is unavailable (the hybrid classifier is async); resolveModel

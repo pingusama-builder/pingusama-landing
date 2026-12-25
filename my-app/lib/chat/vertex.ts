@@ -39,6 +39,24 @@ import { createSign } from "node:crypto"
 import { existsSync, readFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import {
+  DEFAULT_ALT_VERTEX_MODEL,
+  clearRetiredVertexModels,
+  getConfiguredVertexModels,
+  getFallbackVertexModel,
+  isModelRetiredHttpError,
+  isValidVertexModelId,
+  markVertexModelRetired,
+  remapVertexModel,
+} from "@/lib/chat/model-catalog"
+
+export {
+  DEFAULT_ALT_VERTEX_MODEL,
+  clearRetiredVertexModels,
+  getConfiguredVertexModels,
+  isValidVertexModelId,
+  remapVertexModel,
+}
 
 export interface LLMMessage {
   role: "system" | "user" | "assistant" | "tool"
@@ -78,6 +96,7 @@ export interface AccumulatedMessage {
   tool_calls: LLMToolCall[]
   finish_reason: string | null
   response_model?: string
+  fallback_from?: string
   content_chunk_types?: string[]
   reasoning_chars?: number
   text_chars?: number
@@ -737,11 +756,12 @@ const THINKING_HEADROOM: Record<VertexThinkingLevel, number> = {
 function resolveThinkingLevel(opts: CallOptions, cfg: VertexConfig): VertexThinkingLevel {
   const perCall = normalizeThinkingLevel(opts.reasoningEffort)
   if (perCall) return perCall
+  // Tiny helper calls (1-word classifiers / query rewrite, <= 256 tokens) always
+  // stay on minimal thinking unless explicitly overridden per-call — even when
+  // GEMINI_THINKING_LEVEL is raised for main synthesis turns.
+  if ((opts.maxTokens ?? cfg.maxTokens) <= 256) return "minimal"
   const configured = normalizeThinkingLevel(process.env.GEMINI_THINKING_LEVEL)
   if (configured) return configured
-  // Tiny helper calls (classifier / query rewrite) benefit from minimal
-  // thinking; ordinary chat turns default to low.
-  if ((opts.maxTokens ?? cfg.maxTokens) <= 256) return "minimal"
   return cfg.thinkingLevel
 }
 
@@ -757,6 +777,207 @@ function sanitizeErrorDetail(raw: string): string {
   }
 }
 
+async function executeVertexAttempt(
+  opts: CallOptions,
+  stream: boolean,
+  cfg: VertexConfig,
+  token: string,
+  body: Record<string, unknown>,
+  rawRequested: string,
+  model: string,
+  fallbackFrom: string | undefined,
+  thinkingLevel: VertexThinkingLevel,
+  hasRetried: boolean
+): Promise<AccumulatedMessage> {
+  const url = vertexEndpointUrl(cfg.project, cfg.location, model, stream)
+  const headers = vertexHeaders(cfg, token)
+  if (stream) headers.Accept = "text/event-stream"
+
+  const deadline = requestDeadline(cfg.timeoutMs, opts.signal)
+  let retryWithFallback: string | null = null
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal: deadline.signal,
+    })
+
+    if (!res.ok) {
+      let raw = ""
+      try {
+        raw = await res.text()
+      } catch {
+        /* ignore */
+      }
+      if (isModelRetiredHttpError(res.status, raw) && !hasRetried) {
+        const fallbackModel = getFallbackVertexModel(model)
+        if (fallbackModel && fallbackModel !== model) {
+          markVertexModelRetired(model)
+          console.warn(
+            "[vertex_model_fallback]",
+            JSON.stringify({
+              requested: rawRequested,
+              retired: model,
+              fallback: fallbackModel,
+              status: res.status,
+            })
+          )
+          retryWithFallback = fallbackModel
+        }
+      }
+      if (!retryWithFallback) {
+        const detail = sanitizeErrorDetail(raw)
+        throw new VertexProviderError(
+          `Vertex API error ${res.status}${detail ? `: ${detail}` : ""}`,
+          {
+            status: res.status,
+            retryable: res.status === 429 || res.status >= 500,
+            kind: res.status === 400 && /MAX_TOKENS|maxOutputTokens/i.test(raw) ? "length_cap" : undefined,
+          }
+        )
+      }
+    }
+
+    if (!retryWithFallback) {
+      if (!stream) {
+        const json = (await res.json()) as unknown
+        const parsed = parseVertexResponse(json)
+        if (!parsed.text && parsed.toolCalls.length === 0 && parsed.finishReason === "length") {
+          throw new VertexProviderError(
+            "vertex finishReason=MAX_TOKENS (raise maxOutputTokens or lower thinking level)",
+            { retryable: false, kind: "length_cap" }
+          )
+        }
+        if (parsed.thoughts) opts.onReasoning?.(parsed.thoughts)
+        if (parsed.text) opts.onContent?.(parsed.text)
+        return {
+          role: "assistant",
+          content: parsed.text,
+          tool_calls: parsed.toolCalls,
+          finish_reason: parsed.finishReason,
+          response_model: parsed.model || model || undefined,
+          ...(fallbackFrom ? { fallback_from: fallbackFrom } : {}),
+          content_chunk_types: parsed.chunkTypes.length ? parsed.chunkTypes : undefined,
+          reasoning_chars: parsed.thoughts.length || undefined,
+          text_chars: parsed.text.length || undefined,
+          reasoning_effort_sent: thinkingLevel,
+        }
+      }
+
+      if (!res.body) throw new VertexProviderError("Vertex stream had no body", { retryable: true })
+      const reader = res.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ""
+      let content = ""
+      let reasoningChars = 0
+      const toolCalls: LLMToolCall[] = []
+      let finishReason: string | null = null
+      let responseModel = ""
+      const chunkTypes = new Set<string>()
+      const seenToolIds = new Map<string, LLMToolCall>()
+      let toolIndex = 0
+
+      const processLine = (line: string) => {
+        if (!line.startsWith("data:")) return
+        const payload = line.slice(5).trim()
+        if (!payload || payload === "[DONE]") return
+        let evt: unknown
+        try {
+          evt = JSON.parse(payload)
+        } catch {
+          return
+        }
+        const parsed = parseVertexResponse(evt)
+        if (parsed.model && !responseModel) responseModel = parsed.model
+        for (const t of parsed.chunkTypes) chunkTypes.add(t)
+        if (parsed.finishReason) finishReason = parsed.finishReason
+        if (parsed.thoughts) {
+          reasoningChars += parsed.thoughts.length
+          opts.onReasoning?.(parsed.thoughts)
+        }
+        if (parsed.text) {
+          content += parsed.text
+          opts.onContent?.(parsed.text)
+        }
+        for (const tc of parsed.toolCalls) {
+          const key = tc.function.name + "::" + (tc.id || toolIndex)
+          const existing = seenToolIds.get(key)
+          if (existing) {
+            // Defensive: merge a fragment if a provider splits a functionCall.
+            existing.function.arguments = tc.function.arguments || existing.function.arguments
+            if (tc.thoughtSignature) existing.thoughtSignature = tc.thoughtSignature
+          } else {
+            if (!tc.id || tc.id.startsWith("call_gen_")) {
+              // Re-key generated ids uniquely across streamed chunks; real
+              // Vertex functionCall ids are preserved verbatim.
+              tc.id = `call_${toolIndex}`
+            }
+            toolIndex += 1
+            seenToolIds.set(key, tc)
+            toolCalls.push(tc)
+          }
+        }
+      }
+
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        let nl: number
+        while ((nl = buffer.indexOf("\n")) >= 0) {
+          const line = buffer.slice(0, nl).trim()
+          buffer = buffer.slice(nl + 1)
+          if (line) processLine(line)
+        }
+      }
+      if (buffer.trim()) processLine(buffer.trim())
+
+      if (!content && toolCalls.length === 0 && finishReason === "length") {
+        throw new VertexProviderError(
+          "vertex finishReason=MAX_TOKENS (raise maxOutputTokens or lower thinking level)",
+          { retryable: false, kind: "length_cap" }
+        )
+      }
+
+      return {
+        role: "assistant",
+        content,
+        tool_calls: toolCalls.filter((tc) => tc.function.name),
+        finish_reason: finishReason,
+        response_model: responseModel || model || undefined,
+        ...(fallbackFrom ? { fallback_from: fallbackFrom } : {}),
+        content_chunk_types: chunkTypes.size ? [...chunkTypes] : undefined,
+        reasoning_chars: reasoningChars || undefined,
+        text_chars: content.length || undefined,
+        reasoning_effort_sent: thinkingLevel,
+      }
+    }
+  } catch (e) {
+    if (e instanceof VertexProviderError) throw e
+    const aborted = deadline.signal.aborted || (e as Error).name === "AbortError"
+    throw new VertexProviderError(
+      aborted ? "Vertex request timed out or was aborted" : `Vertex network error: ${(e as Error).name}`,
+      { retryable: true }
+    )
+  } finally {
+    deadline.clear()
+  }
+
+  return executeVertexAttempt(
+    opts,
+    stream,
+    cfg,
+    token,
+    body,
+    rawRequested,
+    retryWithFallback,
+    rawRequested,
+    thinkingLevel,
+    true
+  )
+}
+
 async function callVertex(opts: CallOptions, stream: boolean): Promise<AccumulatedMessage> {
   const cfg = vertexConfig()
   if (!cfg.credential || !cfg.project) {
@@ -764,7 +985,9 @@ async function callVertex(opts: CallOptions, stream: boolean): Promise<Accumulat
       retryable: false,
     })
   }
-  const model = (opts.model ?? "").trim() || cfg.model
+  const rawRequested = (opts.model ?? "").trim() || cfg.model
+  const remapped = remapVertexModel(rawRequested)
+  const model = remapped.model
   const thinkingLevel = resolveThinkingLevel(opts, cfg)
   const callerMax = opts.maxTokens ?? cfg.maxTokens
   const maxOutputTokens = callerMax + THINKING_HEADROOM[thinkingLevel]
@@ -787,157 +1010,18 @@ async function callVertex(opts: CallOptions, stream: boolean): Promise<Accumulat
   }
 
   const token = await obtainVertexAccessToken(cfg)
-  const url = vertexEndpointUrl(cfg.project, cfg.location, model, stream)
-  const headers = vertexHeaders(cfg, token)
-  if (stream) headers.Accept = "text/event-stream"
-
-  const deadline = requestDeadline(cfg.timeoutMs, opts.signal)
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(body),
-      signal: deadline.signal,
-    })
-
-    if (!res.ok) {
-      let raw = ""
-      try {
-        raw = await res.text()
-      } catch {
-        /* ignore */
-      }
-      const detail = sanitizeErrorDetail(raw)
-      throw new VertexProviderError(
-        `Vertex API error ${res.status}${detail ? `: ${detail}` : ""}`,
-        {
-          status: res.status,
-          retryable: res.status === 429 || res.status >= 500,
-          kind: res.status === 400 && /MAX_TOKENS|maxOutputTokens/i.test(raw) ? "length_cap" : undefined,
-        }
-      )
-    }
-
-    if (!stream) {
-      const json = (await res.json()) as unknown
-      const parsed = parseVertexResponse(json)
-      if (!parsed.text && parsed.toolCalls.length === 0 && parsed.finishReason === "length") {
-        throw new VertexProviderError(
-          "vertex finishReason=MAX_TOKENS (raise maxOutputTokens or lower thinking level)",
-          { retryable: false, kind: "length_cap" }
-        )
-      }
-      if (parsed.thoughts) opts.onReasoning?.(parsed.thoughts)
-      if (parsed.text) opts.onContent?.(parsed.text)
-      return {
-        role: "assistant",
-        content: parsed.text,
-        tool_calls: parsed.toolCalls,
-        finish_reason: parsed.finishReason,
-        response_model: parsed.model || model || undefined,
-        content_chunk_types: parsed.chunkTypes.length ? parsed.chunkTypes : undefined,
-        reasoning_chars: parsed.thoughts.length || undefined,
-        text_chars: parsed.text.length || undefined,
-        reasoning_effort_sent: thinkingLevel,
-      }
-    }
-
-    if (!res.body) throw new VertexProviderError("Vertex stream had no body", { retryable: true })
-    const reader = res.body.getReader()
-    const decoder = new TextDecoder()
-    let buffer = ""
-    let content = ""
-    let reasoningChars = 0
-    const toolCalls: LLMToolCall[] = []
-    let finishReason: string | null = null
-    let responseModel = ""
-    const chunkTypes = new Set<string>()
-    const seenToolIds = new Map<string, LLMToolCall>()
-    let toolIndex = 0
-
-    const processLine = (line: string) => {
-      if (!line.startsWith("data:")) return
-      const payload = line.slice(5).trim()
-      if (!payload || payload === "[DONE]") return
-      let evt: unknown
-      try {
-        evt = JSON.parse(payload)
-      } catch {
-        return
-      }
-      const parsed = parseVertexResponse(evt)
-      if (parsed.model && !responseModel) responseModel = parsed.model
-      for (const t of parsed.chunkTypes) chunkTypes.add(t)
-      if (parsed.finishReason) finishReason = parsed.finishReason
-      if (parsed.thoughts) {
-        reasoningChars += parsed.thoughts.length
-        opts.onReasoning?.(parsed.thoughts)
-      }
-      if (parsed.text) {
-        content += parsed.text
-        opts.onContent?.(parsed.text)
-      }
-      for (const tc of parsed.toolCalls) {
-        const key = tc.function.name + "::" + (tc.id || toolIndex)
-        const existing = seenToolIds.get(key)
-        if (existing) {
-          // Defensive: merge a fragment if a provider splits a functionCall.
-          existing.function.arguments = tc.function.arguments || existing.function.arguments
-          if (tc.thoughtSignature) existing.thoughtSignature = tc.thoughtSignature
-        } else {
-          if (!tc.id || tc.id.startsWith("call_gen_")) {
-            // Re-key generated ids uniquely across streamed chunks; real
-            // Vertex functionCall ids are preserved verbatim.
-            tc.id = `call_${toolIndex}`
-          }
-          toolIndex += 1
-          seenToolIds.set(key, tc)
-          toolCalls.push(tc)
-        }
-      }
-    }
-
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      buffer += decoder.decode(value, { stream: true })
-      let nl: number
-      while ((nl = buffer.indexOf("\n")) >= 0) {
-        const line = buffer.slice(0, nl).trim()
-        buffer = buffer.slice(nl + 1)
-        if (line) processLine(line)
-      }
-    }
-    if (buffer.trim()) processLine(buffer.trim())
-
-    if (!content && toolCalls.length === 0 && finishReason === "length") {
-      throw new VertexProviderError(
-        "vertex finishReason=MAX_TOKENS (raise maxOutputTokens or lower thinking level)",
-        { retryable: false, kind: "length_cap" }
-      )
-    }
-
-    return {
-      role: "assistant",
-      content,
-      tool_calls: toolCalls.filter((tc) => tc.function.name),
-      finish_reason: finishReason,
-      response_model: responseModel || model || undefined,
-      content_chunk_types: chunkTypes.size ? [...chunkTypes] : undefined,
-      reasoning_chars: reasoningChars || undefined,
-      text_chars: content.length || undefined,
-      reasoning_effort_sent: thinkingLevel,
-    }
-  } catch (e) {
-    if (e instanceof VertexProviderError) throw e
-    const aborted = deadline.signal.aborted || (e as Error).name === "AbortError"
-    throw new VertexProviderError(
-      aborted ? "Vertex request timed out or was aborted" : `Vertex network error: ${(e as Error).name}`,
-      { retryable: true }
-    )
-  } finally {
-    deadline.clear()
-  }
+  return executeVertexAttempt(
+    opts,
+    stream,
+    cfg,
+    token,
+    body,
+    rawRequested,
+    model,
+    remapped.remappedFrom,
+    thinkingLevel,
+    false
+  )
 }
 
 /** Non-streaming call (used for tool-call turns and one-shot helper calls). */
