@@ -19,14 +19,23 @@ Pingu 使用本身嘅 OAuth 授權碼同可撤銷 token。Supabase Auth 用嚟�
 
 ## 第一次連接
 
-1. 登入 Pingu，開「待批箱」→「連接 Dot」。
-2. 喺 ChatGPT 網頁版開 Plugins → Add custom MCP server，填入 Pingu 顯示嘅 MCP Server URL，選 OAuth 同預先註冊嘅 Client ID / Secret。功能會受帳戶同工作區權限限制。
-3. 核對回調網址。預設使用 `https://chatgpt.com/connector_platform_oauth_redirect`。如果 ChatGPT 為呢個連接指定 `https://chatgpt.com/connector/oauth/{callback_id}`，請喺 Pingu 貼上完整網址。系統只會接受指定嘅 ChatGPT 回調格式。
-4. 撳「建立投稿憑證」，將 Client ID 同只顯示一次嘅 Client Secret 直接貼入 ChatGPT 嘅 OAuth 設定。切勿放入對話、代碼或截圖。完成後關閉 Pingu 對話框。
-5. 喺 ChatGPT 建立並連接插件，再喺 Pingu 登入同確認「允許投稿」。呢步只授權使用下面四個工具。Dot 執行寫入時仍可能按工作區設定要求批准。
-6. 接駁後可以叫 Dot 做以下測試。完成後可喺待批箱拒絕測試稿。
+1. 核對 ChatGPT 網頁版嘅帳戶同工作區，確保同目標 Dot 一致。喺 [Pingu 待批箱](https://pingu-tinkering.vercel.app/admin/proposals) 確認管理員登入狀態。有「管理 Dot 連接」即係已登記憑證，先查現有插件，唔好重建。
+2. 開 [ChatGPT Plugins](https://chatgpt.com/plugins) → **＋** → **Add custom MCP server**。名稱用 `Pingu`，Server URL 用 `https://pingu-tinkering.vercel.app/mcp`，Authentication 揀 **OAuth**。打開 **Advanced OAuth settings**，等自動探索完成。
+3. Registration method 揀 **User-Defined OAuth Client**。預設回調係 `https://chatgpt.com/connector_platform_oauth_redirect`。如果 ChatGPT 顯示 `https://chatgpt.com/connector/oauth/{callback_id}`，請將完整網址填入 Pingu。核對實際網址先撳「建立投稿憑證」。
+4. 將 Pingu 嘅 Client ID 同只顯示一次嘅 Client Secret 直接填入 ChatGPT 嘅 OAuth 設定。Token endpoint auth method 揀 **client_secret_basic**，勿沿用 `none`。核對 scope 只有 `pingu.proposals`，Auth URL、Token URL、Resource 分別係正式站嘅 `/oauth/authorize`、`/oauth/token`、`/mcp`。DCR 同 CIMD 未提供係預期行為。
+5. 閱讀風險提示，確認只連接自己信任嘅 Pingu，揀 **Create as a plugin** → **Connect Pingu**。收起 Pingu 憑證視窗。密鑰唔好存入瀏覽器密碼庫、對話、截圖、日誌、代碼或長期記憶。
+6. 喺發起連接嘅瀏覽器完成 Pingu 管理員授權，核對三項權限先撳「允許投稿」。確認返回同一個 ChatGPT 帳戶。如插件仍顯示 **Install** 或 **Connect**，完成相應步驟。功能會受帳戶、工作區同工具權限限制。
+7. 先叫 Dot 用 `list_published_content`，傳入 `kind=tinker` 同 `limit=1` 驗證讀取。核對下方四個工具可用，再由用戶決定首次投稿。正式測試可以用以下指令。
 
-> 用 Pingu 嘅 propose_tinker 送一份測試稿。主題係「連接測試」，提示詞係「當初想解決嘅問題係咩？」。收到回條後，用 get_proposal_status 核對狀態，回覆我稿件 ID 同狀態。
+> 用 Pingu 嘅 propose_tinker 送一份測試稿。request_id 用 first-lamp-001，topic 係「第一盞燈」，prompt 係「如果今日只可以保留一個值得繼續思考嘅問題，你會揀邊一個？點解？」，harness 用 OpenAI Dot。收到回條後，用 get_proposal_status 核對狀態，回覆我 proposal_id 同 status。只投稿，唔好登入網站後台。
+
+## 連接排錯
+
+- Dot 回報 `not_installed` 時，先核對 ChatGPT 帳戶、工作區、私人插件安裝同 OAuth 狀態。正式站已部署、插件已建立、已授權、Dot 實際可呼叫工具係四個獨立檢查點。
+- 喺 Plugins → **Filter by ownership** → **Created by you** 搵 Pingu。見到 **Your cloud plugin** 同 **Apps → Pingu → Connect**，表示已經建立私人插件，仍然需要接通。用呢個 **Connect** 繼續，唔好因為目錄搜尋冇結果就再建一份。見到 **Try in chat** 亦未足以證明 OAuth 已完成。
+- 如有資料庫唯讀權限，只查數量。先查 `pingu_mcp_clients` 有冇登記，再查該連接嘅 `pingu_mcp_grants`。只有未過期授權碼表示尚未換取 token。有效連接需要完成交換、未過期並可用現有 access token 或 refresh token。最後核對 `content_proposals` 有冇對應 request_id。切勿讀出憑證、雜湊值或正文作排錯。
+- 如果 ChatGPT 同 Pingu 管理員喺不同瀏覽器設定檔登入，直接將授權網址搬去另一個設定檔，可能會喺返回 ChatGPT 時見到登入頁。請保持發起連接嘅分頁，勿搬移登入 Cookie、授權碼或回調網址。需要重試時先用原有插件重新連接。
+- 初次送稿成功會收到 `proposal_id` 同 `pending`。先開待批箱核對未讀，再選擇擱置、拒絕或確認發佈。無回條時請勿推斷已送達。
 
 ## 投稿同批稿
 
