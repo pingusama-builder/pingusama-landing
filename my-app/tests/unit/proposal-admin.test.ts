@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { requireAdmin } from "@/lib/auth"
 import { markOpened, reviewProposal } from "@/lib/proposals/store"
-import { disconnectClient, registerClient } from "@/lib/proposals/oauth"
+import { approveWindowPairing, disconnectClient, pairingOrigin, registerClient } from "@/lib/proposals/oauth"
 import { revalidatePath } from "next/cache"
-import { connectAction, disconnectAction, markReadAction, reviewAction } from "@/app/admin/proposals/actions"
+import { approvePairAction, connectAction, disconnectAction, markReadAction, reviewAction } from "@/app/admin/proposals/actions"
 
 vi.mock("@/lib/auth", () => ({ requireAdmin: vi.fn() }))
 vi.mock("@/lib/proposals/store", () => ({ markOpened: vi.fn(), reviewProposal: vi.fn() }))
-vi.mock("@/lib/proposals/oauth", () => ({ registerClient: vi.fn(), disconnectClient: vi.fn() }))
+vi.mock("@/lib/proposals/oauth", () => ({
+  registerClient: vi.fn(), disconnectClient: vi.fn(), approveWindowPairing: vi.fn(), pairingOrigin: vi.fn(),
+}))
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 
 const owner = "10000000-0000-4000-8000-000000000001"
@@ -25,11 +28,21 @@ describe("review actions enforce human admin authority", () => {
     for (const invoke of [
       () => markReadAction(id), () => reviewAction(publish),
       () => connectAction("https://chatgpt.com/connector_platform_oauth_redirect"),
-      () => disconnectAction(id),
+      () => disconnectAction(id), () => approvePairAction(id, "1234"),
     ]) await expect(invoke()).rejects.toThrow("login required")
-    for (const fn of [reviewProposal, markOpened, registerClient, disconnectClient, revalidatePath]) {
+    for (const fn of [reviewProposal, markOpened, registerClient, disconnectClient, approveWindowPairing, revalidatePath]) {
       expect(fn).not.toHaveBeenCalled()
     }
+  })
+
+  it("only approves on the Pingu origin and derives the owner from the session", async () => {
+    vi.mocked(pairingOrigin).mockReturnValue(false)
+    expect(await approvePairAction(id, "1234")).toBe(false)
+    expect(approveWindowPairing).not.toHaveBeenCalled()
+    vi.mocked(pairingOrigin).mockReturnValue(true)
+    vi.mocked(approveWindowPairing).mockResolvedValue(true)
+    expect(await approvePairAction(id, "1234")).toBe(true)
+    expect(approveWindowPairing).toHaveBeenCalledWith(owner, id, "1234")
   })
 
   it("forbids a publish with injected draft, owner, HTML or revision", async () => {

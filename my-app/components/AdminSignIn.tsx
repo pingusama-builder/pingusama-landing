@@ -4,7 +4,9 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 
-export default function AdminSignIn({ resumeOAuth = false }: { resumeOAuth?: boolean }) {
+export default function AdminSignIn({ resumeOAuth = false, children }: {
+  resumeOAuth?: boolean; children?: React.ReactNode
+}) {
   const router = useRouter()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -41,8 +43,9 @@ export default function AdminSignIn({ resumeOAuth = false }: { resumeOAuth?: boo
       >
         <p className="eyebrow">workshop admin</p>
         <h1 className="detail-title" style={{ fontSize: 28 }}>
-          {resumeOAuth ? "登入 Pingu 確認投稿授權" : "Sign in to manage posts"}
+          {resumeOAuth ? "確認 Pingu 投稿授權" : "Sign in to manage posts"}
         </h1>
+        {children}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 mt-6 text-left">
           <label htmlFor="email" className="sr-only">Email</label>

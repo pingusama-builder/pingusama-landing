@@ -1,8 +1,12 @@
-import { headers } from "next/headers"
+import { cookies, headers } from "next/headers"
 import { redirect } from "next/navigation"
 import AdminSignIn from "@/components/AdminSignIn"
+import WindowPairing, { type PairState } from "@/components/proposals/WindowPairing"
 import { getCurrentUser, isAdmin, requireAdmin } from "@/lib/auth"
-import { consentRedirect, issuer, matchingClient, parseConsent } from "@/lib/proposals/oauth"
+import {
+  consentRedirect, finishWindowPairing, issuer, matchingClient, pairingOrigin, pairingSeconds,
+  parseConsent, startWindowPairing,
+} from "@/lib/proposals/oauth"
 import styles from "@/components/proposals/Inbox.module.css"
 
 export default async function AuthorizePage({
@@ -14,14 +18,43 @@ export default async function AuthorizePage({
   const host = (await headers()).get("host")
   if (!request || host !== new URL(issuer()).host) return <Unavailable />
 
+  async function pair(previous: PairState, form: FormData): Promise<PairState> {
+    "use server"
+    const failed = { error: "未能開始配對。請等五分鐘，再由 ChatGPT 重新連接。" }
+    if (!pairingOrigin(await headers())) return failed
+    const jar = await cookies()
+    const secure = issuer().startsWith("https:")
+    const name = secure ? "__Host-pingu-pair" : "pingu-pair"
+    const options = { httpOnly: true, sameSite: "strict", secure, path: "/" } as const
+    let destination: string | null
+    try {
+      if (form.get("step") === "start") {
+        const result = await startWindowPairing(request)
+        if (!result) return failed
+        jar.set(name, result.proof, { ...options, maxAge: pairingSeconds })
+        return { code: result.code }
+      }
+      const code = previous?.code
+      if (form.get("step") !== "finish" || typeof code !== "string" || !/^(?:[A-F0-9]{4}-){3}[A-F0-9]{4}$/.test(code)) return failed
+      const proof = jar.get(name)?.value
+      if (!proof) return { error: "配對已過期，請重新開始。" }
+      destination = await finishWindowPairing(request, proof, code)
+      if (!destination) return { code, error: "未收到批准。請先喺待批箱確認，或重新配對。" }
+      jar.set(name, "", { ...options, maxAge: 0 })
+    } catch {
+      return { error: "暫時未能配對，請重新開始。" }
+    }
+    redirect(destination)
+  }
+
   const user = await getCurrentUser()
-  if (!user) return <AdminSignIn resumeOAuth />
+  if (!user) return <AdminSignIn resumeOAuth><WindowPairing action={pair} /></AdminSignIn>
   if (!isAdmin(user) || !(await matchingClient(user.id, request))) return <Unavailable />
 
   async function decide(form: FormData) {
     "use server"
     const admin = await requireAdmin()
-    if ((await headers()).get("origin") !== issuer()) throw new Error("Invalid origin")
+    if (!pairingOrigin(await headers())) throw new Error("Invalid origin")
     const destination = await consentRedirect(admin.id, request, form.get("decision") === "allow")
     redirect(destination)
   }

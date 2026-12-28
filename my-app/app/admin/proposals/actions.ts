@@ -1,9 +1,10 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { headers } from "next/headers"
 import { z } from "zod"
 import { requireAdmin } from "@/lib/auth"
-import { disconnectClient, registerClient } from "@/lib/proposals/oauth"
+import { approveWindowPairing, disconnectClient, pairingOrigin, registerClient } from "@/lib/proposals/oauth"
 import { InvalidDraft } from "@/lib/proposals/prepare"
 import { reviewInput, type ReviewInput } from "@/lib/proposals/schema"
 import { markOpened, reviewProposal } from "@/lib/proposals/store"
@@ -62,6 +63,16 @@ export async function connectAction(redirectUri: string) {
     return { ok: true, ...credentials } as const
   } catch {
     return { ok: false, error: "未能建立連接。請核對 ChatGPT 回調網址同現有連接。" } as const
+  }
+}
+
+export async function approvePairAction(id: string, code: string) {
+  const admin = await requireAdmin()
+  if (!pairingOrigin(await headers())) return false
+  try {
+    return await approveWindowPairing(admin.id, id, code)
+  } catch {
+    return false
   }
 }
 

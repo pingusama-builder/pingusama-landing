@@ -26,7 +26,7 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.inbox, .consent, .dialog {
+.inbox, .consent, .dialog, .pairing {
   --ink: #4a3122;
   --muted: #725744;
   --rust: #8b4129;
@@ -189,6 +189,12 @@
 .copyRow { grid-template-columns: 1fr auto; align-items: end; }
 .copyRow input { font-family: monospace; }
 .copyRow button { min-height: 46px; }
+.pairing { font-size: 15px; line-height: 1.65; }
+.pairing > p { margin: 18px 0; }
+.pairing .controls { justify-content: center; margin-top: 14px; }
+.pairing .field input { font: 600 clamp(15px, 4.5vw, 20px)/1.5 monospace; text-align: center; }
+.pairing > p:last-child { padding-top: 22px; border-top: 1px solid var(--rule); color: var(--muted); }
+.connectionButtons { display: flex; flex-wrap: wrap; gap: 10px; }
 .consent { width: min(580px, calc(100% - 36px)); margin: 8vh auto; padding: clamp(24px, 4vw, 44px); }
 .consent ul { padding-left: 20px; list-style: disc; margin: 20px 0; }
 .dialog {

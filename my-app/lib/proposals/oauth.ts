@@ -111,29 +111,109 @@ export async function matchingClient(ownerId: string, request: Consent) {
   return !!client && client.id === request.client_id && client.redirect_uri === request.redirect_uri
 }
 
+function callbackFor(request: Consent) {
+  const url = new URL(request.redirect_uri)
+  url.searchParams.set("state", request.state)
+  url.searchParams.set("iss", issuer())
+  return url
+}
+
+async function clearExpired(db: ReturnType<typeof createServiceClient>, id: string) {
+  const { error } = await db.from("pingu_mcp_grants").delete()
+    .eq("client_id", id).lt("expires_at", expires(0))
+  checkDb(error)
+}
+
 // Revalidate on POST as well as on the GET showing the consent screen.
 // A failed check must never redirect to a caller-supplied URL.
 export async function consentRedirect(ownerId: string, value: unknown, allow: boolean) {
   const request = parseConsent(value)
   if (!request || !(await matchingClient(ownerId, request))) throw new Error("invalid_consent")
-  const url = new URL(request.redirect_uri)
-  url.searchParams.set("state", request.state)
-  url.searchParams.set("iss", issuer())
+  const url = callbackFor(request)
   if (!allow) {
     url.searchParams.set("error", "access_denied")
     return url.href
   }
   const code = secret()
   const db = createServiceClient()
-  const { error: cleanupError } = await db.from("pingu_mcp_grants").delete()
-    .eq("client_id", request.client_id).lt("expires_at", expires(0))
-  checkDb(cleanupError)
+  await clearExpired(db, request.client_id)
   const { error } = await db.from("pingu_mcp_grants").insert({
     client_id: request.client_id, code_hash: hash(code), challenge: request.code_challenge,
     resource: request.resource, scope, expires_at: expires(300),
   })
   checkDb(error)
   url.searchParams.set("code", code)
+  return url.href
+}
+
+// Pairing adds two short-lived states before an ordinary authorization code.
+// ':' is outside the S256 alphabet, so neither state can be redeemed at /oauth/token.
+export const pairingSeconds = 300
+const approved = "pair:approved"
+const waiting = (code: string) => "pair:waiting:" + hash(code)
+const binding = (request: Consent, proof: string, code: string) => hash(JSON.stringify([
+  "pingu.pair.v1", issuer(), request.client_id, request.redirect_uri, request.resource,
+  request.scope, request.state, request.code_challenge, proof, code,
+]))
+
+export function pairingOrigin(h: Pick<Headers, "get">) {
+  return h.get("host") === new URL(issuer()).host && h.get("origin") === issuer()
+}
+
+function normalizePairCode(value: unknown) {
+  if (typeof value !== "string" || value.length > 32) return null
+  const code = value.replace(/[- ]/g, "").toUpperCase()
+  return /^[A-F0-9]{16}$/.test(code) ? code : null
+}
+
+export async function startWindowPairing(value: unknown) {
+  const request = parseConsent(value)
+  if (!request) return null
+  const db = createServiceClient()
+  const { data: client, error: lookup } = await db.from("pingu_mcp_clients")
+    .select("id").eq("id", request.client_id).eq("redirect_uri", request.redirect_uri).maybeSingle()
+  checkDb(lookup)
+  if (!client) return null
+  await clearExpired(db, request.client_id)
+  const { data: pending, error: query } = await db.from("pingu_mcp_grants").select("id")
+    .eq("client_id", request.client_id).is("access_hash", null).limit(10)
+  checkDb(query)
+  if (!pending || pending.length >= 10) return null
+  const proof = secret()
+  const code = randomBytes(8).toString("hex").toUpperCase()
+  const { error } = await db.from("pingu_mcp_grants").insert({
+    client_id: request.client_id, resource: request.resource, scope,
+    code_hash: binding(request, proof, code), challenge: waiting(code), expires_at: expires(pairingSeconds),
+  })
+  checkDb(error)
+  return { proof, code: code.match(/.{4}/g)!.join("-") }
+}
+
+export async function approveWindowPairing(ownerId: string, id: string, value: unknown) {
+  const code = normalizePairCode(value)
+  if (!code || !clientId.safeParse(id).success || (await currentClient(ownerId))?.id !== id) return false
+  const { data, error } = await createServiceClient().from("pingu_mcp_grants")
+    .update({ challenge: approved }).eq("client_id", id).eq("resource", resource()).eq("scope", scope)
+    .eq("challenge", waiting(code)).gt("expires_at", expires(0)).select("id").maybeSingle()
+  checkDb(error)
+  return !!data
+}
+
+export async function finishWindowPairing(value: unknown, proof: string | undefined, input: unknown) {
+  const request = parseConsent(value)
+  const code = normalizePairCode(input)
+  if (!request || !proof || !opaque.test(proof) || !code) return null
+  const oauthCode = secret()
+  // Only the initiating browser can turn this approval into a single-use code.
+  const { data, error } = await createServiceClient().from("pingu_mcp_grants")
+    .update({ code_hash: hash(oauthCode), challenge: request.code_challenge, expires_at: expires(300) })
+    .eq("client_id", request.client_id).eq("resource", request.resource).eq("scope", scope)
+    .eq("code_hash", binding(request, proof, code)).eq("challenge", approved)
+    .gt("expires_at", expires(0)).select("id").maybeSingle()
+  checkDb(error)
+  if (!data) return null
+  const url = callbackFor(request)
+  url.searchParams.set("code", oauthCode)
   return url.href
 }
 

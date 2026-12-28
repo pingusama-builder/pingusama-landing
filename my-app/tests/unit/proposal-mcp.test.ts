@@ -5,8 +5,8 @@ import { type OAuthClientProvider, UnauthorizedError } from "@modelcontextprotoc
 import type { OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js"
 import pkceChallenge from "pkce-challenge"
 import {
-  chatgptRedirect, consentRedirect, currentClient, disconnectClient, exchangeToken,
-  issuer, parseConsent, registerClient, resource, scope,
+  approveWindowPairing, chatgptRedirect, consentRedirect, currentClient, disconnectClient, exchangeToken,
+  finishWindowPairing, issuer, pairingOrigin, parseConsent, registerClient, resource, scope, startWindowPairing,
 } from "@/lib/proposals/oauth"
 import { GET as authMetadata } from "@/app/.well-known/oauth-authorization-server/route"
 import { GET as resourceMetadata } from "@/app/.well-known/oauth-protected-resource/mcp/route"
@@ -48,12 +48,17 @@ function token(params: Record<string, string>, extra: Record<string, string> = {
   }))
 }
 
-async function consent() {
+async function authorization() {
   const pair = await pkceChallenge()
   const request = {
     response_type: "code", client_id: clientInfo.id, redirect_uri: chatgptRedirect,
     scope, state: "state/=?&", resource: resource(), code_challenge: pair.code_challenge, code_challenge_method: "S256",
   }
+  return { request, pair }
+}
+
+async function consent() {
+  const { request, pair } = await authorization()
   const redirect = new URL(await consentRedirect(owner, request, true))
   const params = {
     grant_type: "authorization_code", code: redirect.searchParams.get("code")!,
@@ -76,6 +81,81 @@ function transport(provider: OAuthClientProvider) {
 }
 
 describe("Pingu OAuth and stateless MCP", () => {
+  it("requires same-origin POSTs including a matching host for window pairing", () => {
+    const headers = { host: new URL(issuer()).host, origin: issuer() }
+    expect(pairingOrigin(new Headers(headers))).toBe(true)
+    for (const change of [{ origin: "https://chatgpt.com" }, { origin: "" }, { host: "wrong.test" }]) {
+      expect(pairingOrigin(new Headers({ ...headers, ...change }))).toBe(false)
+    }
+  })
+
+  it("binds one approval to the original browser, client, PKCE challenge and OAuth request", async () => {
+    await resetDb()
+    const { request, pair } = await authorization()
+    for (const change of [
+      { client_id: other }, { redirect_uri: "https://chatgpt.com/connector/oauth/different" },
+      { scope: "publish" }, { resource: "https://wrong.test/mcp" }, { code_challenge_method: "plain" },
+    ]) expect(await startWindowPairing({ ...request, ...change })).toBeNull()
+    const { code, proof } = (await startWindowPairing(request))!
+    expect(code).toMatch(/^(?:[A-F0-9]{4}-){3}[A-F0-9]{4}$/)
+    const snapshot = JSON.stringify((await db.query("SELECT * FROM pingu_mcp_grants")).rows)
+    for (const value of [code.replaceAll("-", ""), proof, request.state, pair.code_challenge]) {
+      expect(snapshot).not.toContain(value)
+    }
+    const finish = () => finishWindowPairing(request, proof, code)
+    expect(await finish()).toBeNull()
+    expect(await approveWindowPairing(other, clientInfo.id, code)).toBe(false)
+    expect(await approveWindowPairing(owner, other, code)).toBe(false)
+    expect(await approveWindowPairing(owner, clientInfo.id, "bad")).toBe(false)
+    const second = (await startWindowPairing(request))!
+    const approve = () => approveWindowPairing(owner, clientInfo.id, code.toLowerCase().replaceAll("-", " "))
+    expect((await Promise.all([approve(), approve()])).sort()).toEqual([false, true])
+    expect(await finishWindowPairing(request, undefined, code)).toBeNull()
+    expect(await finishWindowPairing(request, second.proof, code)).toBeNull()
+    expect(await finishWindowPairing(request, proof, second.code)).toBeNull()
+    expect(await finishWindowPairing(request, second.proof, second.code)).toBeNull()
+    for (const change of [
+      { state: "new-state" }, { code_challenge: "x".repeat(43) }, { scope: undefined },
+      { redirect_uri: "https://chatgpt.com/connector/oauth/other" }, { client_id: other },
+    ]) expect(await finishWindowPairing({ ...request, ...change }, proof, code)).toBeNull()
+    const params = {
+      grant_type: "authorization_code", resource: resource(), redirect_uri: chatgptRedirect,
+      code_verifier: pair.code_verifier, code: proof,
+    }
+    expect((await token(params)).status).toBe(400)
+    const callbacks = (await Promise.all([finish(), finish()])).filter(Boolean)
+    expect(callbacks).toHaveLength(1)
+    const callback = new URL(callbacks[0]!)
+    expect(callback.origin + callback.pathname).toBe(chatgptRedirect)
+    expect(callback.searchParams.get("state")).toBe(request.state)
+    expect(callback.searchParams.get("iss")).toBe(issuer())
+    expect(await finish()).toBeNull()
+    params.code = callback.searchParams.get("code")!
+    expect((await token({ ...params, code_verifier: "B".repeat(64) })).status).toBe(400)
+    expect((await token(params)).status).toBe(200)
+    expect((await token(params)).status).toBe(400)
+  })
+
+  it("bounds outstanding attempts and invalidates pending and approved pairs on timeout or revocation", async () => {
+    await resetDb()
+    const { request } = await authorization()
+    const begin = async () => (await startWindowPairing(request))!
+    const waiting = await begin()
+    const approved = await begin()
+    expect(await approveWindowPairing(owner, clientInfo.id, approved.code)).toBe(true)
+    for (let i = 2; i < 10; i++) expect(await begin()).toBeTruthy()
+    expect(await begin()).toBeNull()
+    await db.exec("UPDATE pingu_mcp_grants SET expires_at = now() - interval '1 second'")
+    expect(await approveWindowPairing(owner, clientInfo.id, waiting.code)).toBe(false)
+    expect(await finishWindowPairing(request, approved.proof, approved.code)).toBeNull()
+    const last = await begin()
+    expect((await db.query("SELECT id FROM pingu_mcp_grants")).rows).toHaveLength(1)
+    expect(await approveWindowPairing(owner, clientInfo.id, last.code)).toBe(true)
+    await disconnectClient(owner, clientInfo.id)
+    expect(await finishWindowPairing(request, last.proof, last.code)).toBeNull()
+    expect(await begin()).toBeNull()
+  })
+
   it("only allows the paired owner, a registered ChatGPT callback and correct target and S256 proof", async () => {
     await resetDb()
     const { request, params, redirect } = await consent()

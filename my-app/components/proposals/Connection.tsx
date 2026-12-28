@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useState, useTransition } from "react"
-import { connectAction, disconnectAction } from "@/app/admin/proposals/actions"
+import { approvePairAction, connectAction, disconnectAction } from "@/app/admin/proposals/actions"
 import type { ClientInfo } from "@/lib/proposals/oauth"
 import styles from "./Inbox.module.css"
 
@@ -24,6 +24,60 @@ function CopyValue({ label, value }: { label: string; value: string }) {
       <button className={styles.button} onClick={copy} aria-live="polite">{feedback || "複製"}</button>
     </div>
   )
+}
+
+function ApprovePair({ id }: { id: string }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [approved, setApproved] = useState(false)
+  const [error, setError] = useState("")
+  const [pending, start] = useTransition()
+
+  function approve(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const code = String(new FormData(form).get("pairCode") ?? "")
+    setError("")
+    start(async () => {
+      try {
+        if (await approvePairAction(id, code)) {
+          form.reset()
+          setApproved(true)
+        } else {
+          setError("配對碼無效、已用過或已過期。請核對原視窗，或喺嗰邊重新配對。")
+        }
+      } catch {
+        setError("連線中斷，請返回原視窗確認配對狀態。")
+      }
+    })
+  }
+
+  return <>
+    <button className={styles.button} onClick={() => dialog.current?.showModal()}>確認另一個視窗</button>
+    <dialog ref={dialog} className={styles.dialog} aria-labelledby="approve-pair-heading"
+      onCancel={(e) => { if (pending) e.preventDefault() }}
+      onClose={() => { dialog.current?.querySelector("form")?.reset(); setApproved(false); setError("") }}>
+      <p className={styles.kicker}>ChatGPT · Pingu</p>
+      <h2 id="approve-pair-heading">{approved ? "已批准投稿授權" : "允許另一個視窗連接？"}</h2>
+      {approved ? <>
+        <p role="status">請返回原本發起連接嘅分頁，喺配對碼到期前按「已批准，返回 ChatGPT」。</p>
+        <div className={styles.controls}>
+          <button className={styles.primary} onClick={() => dialog.current?.close()}>關閉</button>
+        </div>
+      </> : <form onSubmit={approve}>
+        <p><strong>只輸入你親自喺 ChatGPT 連接 Pingu 時見到嘅配對碼。唔好用其他人傳畀你嘅碼。</strong></p>
+        <p>ChatGPT 同你嘅 Dot 可以提交燈工房同 Blog 稿件、查詢呢個連接嘅稿件狀態同瀏覽公開標題。發佈、改稿同刪稿由你決定。</p>
+        <label className={styles.field}>
+          配對碼
+          <input required name="pairCode" maxLength={32} autoComplete="off" spellCheck={false} readOnly={pending} />
+        </label>
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        <div className={styles.controls}>
+          <button type="button" className={styles.button} disabled={pending} onClick={() => dialog.current?.close()}>取消</button>
+          <button className={styles.primary} disabled={pending}>允許投稿</button>
+        </div>
+      </form>}
+    </dialog>
+  </>
 }
 
 export default function Connection({ client, endpoint, redirectUri }: {
@@ -60,9 +114,12 @@ export default function Connection({ client, endpoint, redirectUri }: {
   }
   return (
     <>
-      <button className={styles.button} onClick={() => dialog.current?.showModal()}>
-        {id ? "管理 Dot 連接" : "連接 Dot"}
-      </button>
+      <div className={styles.connectionButtons}>
+        {client && !created && <ApprovePair id={client.id} />}
+        <button className={styles.button} onClick={() => dialog.current?.showModal()}>
+          {id ? "管理 Dot 連接" : "連接 Dot"}
+        </button>
+      </div>
       <dialog ref={dialog} className={styles.dialog} aria-labelledby="connection-heading"
         onCancel={(e) => { if (pending) e.preventDefault() }}
         onClose={() => { setCreated(null); setConfirm(false); setError("") }}>

@@ -24,17 +24,28 @@ Pingu 使用本身嘅 OAuth 授權碼同可撤銷 token。Supabase Auth 用嚟�
 3. Registration method 揀 **User-Defined OAuth Client**。預設回調係 `https://chatgpt.com/connector_platform_oauth_redirect`。如果 ChatGPT 顯示 `https://chatgpt.com/connector/oauth/{callback_id}`，請將完整網址填入 Pingu。核對實際網址先撳「建立投稿憑證」。
 4. 將 Pingu 嘅 Client ID 同只顯示一次嘅 Client Secret 直接填入 ChatGPT 嘅 OAuth 設定。Token endpoint auth method 揀 **client_secret_basic**，勿沿用 `none`。核對 scope 只有 `pingu.proposals`，Auth URL、Token URL、Resource 分別係正式站嘅 `/oauth/authorize`、`/oauth/token`、`/mcp`。DCR 同 CIMD 未提供係預期行為。
 5. 閱讀風險提示，確認只連接自己信任嘅 Pingu，揀 **Create as a plugin** → **Connect Pingu**。收起 Pingu 憑證視窗。密鑰唔好存入瀏覽器密碼庫、對話、截圖、日誌、代碼或長期記憶。
-6. 喺發起連接嘅瀏覽器完成 Pingu 管理員授權，核對三項權限先撳「允許投稿」。確認返回同一個 ChatGPT 帳戶。如插件仍顯示 **Install** 或 **Connect**，完成相應步驟。功能會受帳戶、工作區同工具權限限制。
+6. 如果同一個瀏覽器已登入 Pingu 管理員，核對三項權限先撳「允許投稿」。如果管理員喺另一個視窗，跟下面「跨視窗確認」完成授權。確認返回同一個 ChatGPT 帳戶。如插件仍顯示 **Install** 或 **Connect**，完成相應步驟。功能會受帳戶、工作區同工具權限限制。
 7. 先叫 Dot 用 `list_published_content`，傳入 `kind=tinker` 同 `limit=1` 驗證讀取。核對下方四個工具可用，再由用戶決定首次投稿。正式測試可以用以下指令。
 
 > 用 Pingu 嘅 propose_tinker 送一份測試稿。request_id 用 first-lamp-001，topic 係「第一盞燈」，prompt 係「如果今日只可以保留一個值得繼續思考嘅問題，你會揀邊一個？點解？」，harness 用 OpenAI Dot。收到回條後，用 get_proposal_status 核對狀態，回覆我 proposal_id 同 status。只投稿，唔好登入網站後台。
+
+## 跨視窗確認
+
+兩個瀏覽器設定檔可以分別保留 ChatGPT 同 Pingu 嘅登入狀態。只處理自己啱啱喺 ChatGPT 發起嘅連接。其他人傳嚟嘅配對碼同授權連結一律唔好用。
+
+1. **ChatGPT 視窗**　喺自己嘅 Pingu 插件揀 **Apps → Pingu → Connect**。到 Pingu 授權頁後撳「用另一個視窗確認」，保留呢個分頁。配對碼五分鐘內有效，只用一次。
+2. **已登入 Pingu 管理員嘅視窗**　打開[待批箱](https://pingu-tinkering.vercel.app/admin/proposals)，必要時重新載入。撳「確認另一個視窗」，核對權限，直接輸入上一步嘅配對碼，再撳「允許投稿」。只准投稿、查詢此連接嘅稿件狀態同瀏覽公開標題。批准連接唔會發佈任何內容。
+3. **返到第一個分頁**　喺配對碼到期前撳「已批准，返回 ChatGPT」。等 ChatGPT 完成連接，檢查插件狀態，再喺目標 Dot 做唯讀測試。見到「已批准投稿授權」只代表管理員已確認，仍需完成呢一步。
+4. 如果未收到批准，先核對配對碼。過期可揀「重新配對」，用最新嘅碼再確認。若分頁已關閉或 ChatGPT 顯示連接逾時，由原插件嘅 **Connect** 重新開始。唔需要再建立憑證。唔好將配對碼、授權網址、回調網址或登入 Cookie 放入對話、截圖、日誌或記憶。
+
+配對沿用私人 `pingu_mcp_grants`，毋須另跑 migration。等候同已批准嘅配對都未可以換取 token。原視窗要同時提供短期 HttpOnly Cookie 同原本 OAuth 請求，伺服器先會將批准轉成一次性授權碼，再由 ChatGPT 用原有 PKCE 流程交換。撤銷連接亦會令未完成嘅配對失效。
 
 ## 連接排錯
 
 - Dot 回報 `not_installed` 時，先核對 ChatGPT 帳戶、工作區、私人插件安裝同 OAuth 狀態。正式站已部署、插件已建立、已授權、Dot 實際可呼叫工具係四個獨立檢查點。
 - 喺 Plugins → **Filter by ownership** → **Created by you** 搵 Pingu。見到 **Your cloud plugin** 同 **Apps → Pingu → Connect**，表示已經建立私人插件，仍然需要接通。用呢個 **Connect** 繼續，唔好因為目錄搜尋冇結果就再建一份。見到 **Try in chat** 亦未足以證明 OAuth 已完成。
 - 如有資料庫唯讀權限，只查數量。先查 `pingu_mcp_clients` 有冇登記，再查該連接嘅 `pingu_mcp_grants`。只有未過期授權碼表示尚未換取 token。有效連接需要完成交換、未過期並可用現有 access token 或 refresh token。最後核對 `content_proposals` 有冇對應 request_id。切勿讀出憑證、雜湊值或正文作排錯。
-- 如果 ChatGPT 同 Pingu 管理員喺不同瀏覽器設定檔登入，直接將授權網址搬去另一個設定檔，可能會喺返回 ChatGPT 時見到登入頁。請保持發起連接嘅分頁，勿搬移登入 Cookie、授權碼或回調網址。需要重試時先用原有插件重新連接。
+- 如果返回 ChatGPT 時見到登入頁，核對發起連接嘅瀏覽器設定檔。唔好將授權網址搬去管理員視窗，請用原有插件重新開始跨視窗確認。
 - 初次送稿成功會收到 `proposal_id` 同 `pending`。先開待批箱核對未讀，再選擇擱置、拒絕或確認發佈。無回條時請勿推斷已送達。
 
 ## 投稿同批稿
@@ -67,6 +78,8 @@ npm test -- tests/unit/proposal-admin.test.ts tests/unit/proposal-mcp.test.ts te
 npx tsc --noEmit
 ```
 
-瀏覽器驗收時，用測試站同測試帳戶關閉後台再送稿，確認重新登入後顯示未讀。手機撳「編輯」再「取消編輯」唔應改動版本。兩個分頁開同一份稿，第一頁儲存新版本後，第二頁嘅舊版本要被拒絕發佈。分別核對公開 Blog 同燈工房 API 冇私人來源或備註。撤銷連接後舊 token 要回傳 401。
+瀏覽器驗收時，先用兩個獨立瀏覽器環境走一次跨視窗確認。測試未批准、錯碼、重新配對同重用都唔會完成回調。成功時只有發起連接嘅視窗返回 ChatGPT，亦無取得管理員登入狀態。另測同一視窗登入、拒絕同允許。
+
+用測試站同測試帳戶關閉後台再送稿，確認重新登入後顯示未讀。手機撳「編輯」再「取消編輯」唔應改動版本。兩個分頁開同一份稿，第一頁儲存新版本後，第二頁嘅舊版本要被拒絕發佈。分別核對公開 Blog 同燈工房 API 冇私人來源或備註。撤銷連接後舊 token 要回傳 401。
 
 正式連接仍需以獲准使用插件嘅 ChatGPT 帳戶完成。操作細節可參考 [OpenAI 自訂 MCP 設定](https://developers.openai.com/api/docs/guides/custom-mcp-server)、[OAuth 回調規格](https://developers.openai.com/plugins/build/auth) 同 [Dot 權限](https://help.openai.com/en/articles/20001529-dots-privacy-security-and-safety-faqs)。
