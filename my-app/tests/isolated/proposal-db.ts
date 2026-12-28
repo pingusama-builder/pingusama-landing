@@ -20,5 +20,13 @@ export async function proposalDb() {
   await db.exec(schema.slice(schema.indexOf("CREATE TABLE IF NOT EXISTS public.tinker_entries"), schema.indexOf("-- 12. 返景")))
   await db.exec(migration)
   await db.exec(migration)
+  const sync = await readFile(new URL("../../supabase/migrations/20261018_threadsave_private_sync.sql", import.meta.url), "utf8")
+  const reader = await readFile(new URL("../../supabase/migrations/20261228_threadsave_mcp.sql", import.meta.url), "utf8")
+  // Pre-assign the sole archive owner before adding the second test admin.
+  await db.query("UPDATE auth.users SET raw_app_meta_data = '{}' WHERE id = $1", [other])
+  await db.exec(sync)
+  await db.query("UPDATE auth.users SET raw_app_meta_data = $2 WHERE id = $1", [other, JSON.stringify({ role: "admin" })])
+  await db.exec(reader)
+  await db.exec(reader)
   return db
 }

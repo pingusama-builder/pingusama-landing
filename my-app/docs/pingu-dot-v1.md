@@ -17,6 +17,8 @@ Dot 負責送稿。你登入 Pingu 後，可預覽、編輯、擱置、拒絕或
 
 Pingu 使用本身嘅 OAuth 授權碼同可撤銷 token。Supabase Auth 用嚟確認後台管理員身份。毋須啟用 Supabase OAuth Server、建立 OpenAI API key，亦唔好將 Supabase service key、返景連線碼或管理員密碼填入插件。
 
+查私人收藏請用 [Threadsave 獨立唯讀連接](threadsave-dots.md)。呢個投稿插件未獲授權讀取收藏。
+
 ## 第一次連接
 
 1. 核對 ChatGPT 網頁版嘅帳戶同工作區，確保同目標 Dot 一致。喺 [Pingu 待批箱](https://pingu-tinkering.vercel.app/admin/proposals) 確認管理員登入狀態。有「管理 Dot 連接」即係已登記憑證，先查現有插件，唔好重建。

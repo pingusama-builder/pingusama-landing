@@ -61,6 +61,7 @@ export default function ThreadsaveLibrary({ initialData }: { initialData?: Libra
   return <main className={styles.library} lang="zh-Hant">
     <header className={styles.heading}><div><h1>Threadsave</h1><p>收藏嘅討論，慢慢再讀。</p></div><div className={styles.actions}>
       <span className={styles.privateLabel}>私人收藏庫</span>
+      <a href="/admin/threadsave/dots">Dots 連接</a>
       <button onClick={() => { setBusy(true); setError(''); void load(); }} disabled={busy}>{busy ? '讀取中…' : '重新整理'}</button>
       <button aria-expanded={pairing} onClick={() => { setPairing(!pairing); setToken(''); setPairMessage(''); }}>手機配對</button>
     </div></header>

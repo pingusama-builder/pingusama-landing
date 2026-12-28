@@ -5,14 +5,15 @@ import styles from "./Inbox.module.css"
 
 export type PairState = { code?: string; error?: string }
 
-export default function WindowPairing({ action }: {
+export default function WindowPairing({ action, library = false }: {
+  library?: boolean
   action: (previous: PairState, form: FormData) => Promise<PairState>
 }) {
   const [{ code, error }, submit, pending] = useActionState(action, {})
   return (
     <form action={submit} className={styles.pairing} lang="zh-HK">
       {code ? <>
-        <p>保留呢個分頁。請喺已登入 Pingu 嘅視窗打開「待批箱」，揀「確認另一個視窗」，輸入以下配對碼，再按「允許投稿」。</p>
+        <p>保留呢個分頁。請喺已登入 Pingu 嘅視窗打開「{library ? "Threadsave → Dots 連接" : "待批箱"}」，揀「確認另一個視窗」，輸入以下配對碼，再按「{library ? "允許唯讀查詢" : "允許投稿"}」。</p>
         <label className={styles.field}>
           配對碼
           <input value={code} readOnly autoComplete="off" onFocus={(e) => e.target.select()} />

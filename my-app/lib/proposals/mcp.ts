@@ -1,8 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js"
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js"
-import { jsonResponse } from "@/lib/bounded-http"
-import { challenge, identifyBearer, scope, trustedRequest } from "./oauth"
+import { serveMcp } from "@/lib/mcp/serve"
+import { proposalOAuth, scope } from "./oauth"
 import { InvalidDraft } from "./prepare"
 import { blogSubmission, publishedInput, statusInput, tinkerSubmission, type Sender } from "./schema"
 import { findReceipt, listPublicContent, submitProposal } from "./store"
@@ -58,27 +57,6 @@ function createProposalServer(sender: Sender) {
   return server
 }
 
-export async function handleMcp(req: Request): Promise<Response> {
-  if (!trustedRequest(req)) return jsonResponse({ error: "forbidden" }, 403)
-  try {
-    const sender = await identifyBearer(req)
-    if (!sender) return challenge()
-    if (req.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } })
-    // Stateless JSON responses let Vercel run any request on any instance.
-    const server = createProposalServer(sender)
-    const transport = new WebStandardStreamableHTTPServerTransport({
-      sessionIdGenerator: undefined, enableJsonResponse: true, maxRequestBodySize: 300 * 1024,
-    })
-    try {
-      await server.connect(transport)
-      const response = await transport.handleRequest(req)
-      response.headers.set("Cache-Control", "no-store")
-      response.headers.set("X-Content-Type-Options", "nosniff")
-      return response
-    } finally {
-      await server.close()
-    }
-  } catch {
-    return jsonResponse({ error: "temporarily_unavailable" }, 503)
-  }
+export function handleMcp(req: Request) {
+  return serveMcp(req, proposalOAuth, createProposalServer)
 }

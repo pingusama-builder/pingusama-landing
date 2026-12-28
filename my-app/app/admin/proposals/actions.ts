@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { headers } from "next/headers"
 import { z } from "zod"
 import { requireAdmin } from "@/lib/auth"
-import { approveWindowPairing, disconnectClient, pairingOrigin, registerClient } from "@/lib/proposals/oauth"
+import { approveWindowPairing, disconnectClient, pairingOrigin, registerClient, threadsaveOAuth } from "@/lib/proposals/oauth"
 import { InvalidDraft } from "@/lib/proposals/prepare"
 import { reviewInput, type ReviewInput } from "@/lib/proposals/schema"
 import { markOpened, reviewProposal } from "@/lib/proposals/store"
@@ -55,32 +55,39 @@ export async function reviewAction(input: ReviewInput) {
   }
 }
 
-export async function connectAction(redirectUri: string) {
+const libraryPath = "/admin/threadsave/dots"
+
+export async function connectAction(redirectUri: string, library = false) {
   const admin = await requireAdmin()
   try {
-    const credentials = await registerClient(admin.id, redirectUri)
-    revalidatePath(inbox)
+    if (!pairingOrigin(await headers())) throw new Error("Invalid origin")
+    const register = library === true ? threadsaveOAuth.registerClient : registerClient
+    const credentials = await register(admin.id, redirectUri)
+    revalidatePath(library === true ? libraryPath : inbox)
     return { ok: true, ...credentials } as const
   } catch {
     return { ok: false, error: "未能建立連接。請核對 ChatGPT 回調網址同現有連接。" } as const
   }
 }
 
-export async function approvePairAction(id: string, code: string) {
+export async function approvePairAction(id: string, code: string, library = false) {
   const admin = await requireAdmin()
   if (!pairingOrigin(await headers())) return false
   try {
-    return await approveWindowPairing(admin.id, id, code)
+    const approve = library === true ? threadsaveOAuth.approveWindowPairing : approveWindowPairing
+    return await approve(admin.id, id, code)
   } catch {
     return false
   }
 }
 
-export async function disconnectAction(id: string) {
+export async function disconnectAction(id: string, library = false) {
   const admin = await requireAdmin()
   try {
-    await disconnectClient(admin.id, id)
-    revalidatePath(inbox)
+    if (!pairingOrigin(await headers())) throw new Error("Invalid origin")
+    const disconnect = library === true ? threadsaveOAuth.disconnectClient : disconnectClient
+    await disconnect(admin.id, id)
+    revalidatePath(library === true ? libraryPath : inbox)
     return { ok: true } as const
   } catch {
     return { ok: false, error: "未能撤銷連接，請重新載入再試。" } as const

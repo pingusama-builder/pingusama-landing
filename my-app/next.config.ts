@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
     ];
     return [
       { source: "/oauth/:path*", headers },
+      { source: "/threadsave/:path*", headers },
+      { source: "/admin/threadsave/:path*", headers },
       { source: "/admin/proposals/:path*", headers },
     ];
   },
