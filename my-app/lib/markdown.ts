@@ -34,7 +34,14 @@ export async function parseMarkdown(
   source: string,
 ): Promise<{ data: Record<string, unknown>; html: string; excerpt?: string }> {
   const { data, content } = matter(source) as MarkdownParseResult
+  const rendered = await renderMarkdownBody(content)
+  const excerpt = typeof data.excerpt === "string" ? data.excerpt : rendered.excerpt
+  return { data, html: rendered.html, excerpt }
+}
 
+// External drafts are body text only. Do not let their metadata select a
+// frontmatter engine, a publication status or any other post field.
+export async function renderMarkdownBody(content: string) {
   const file = await remark()
     .use(remarkGfm)
     .use(remarkRehype, { allowDangerousHtml: false })
@@ -43,8 +50,5 @@ export async function parseMarkdown(
     .process(content)
 
   const html = String(file).trim()
-  const excerpt =
-    typeof data.excerpt === "string" ? data.excerpt : extractPlainTextExcerpt(content)
-
-  return { data, html, excerpt }
+  return { html, excerpt: extractPlainTextExcerpt(content) }
 }

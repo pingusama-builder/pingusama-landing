@@ -1,0 +1,24 @@
+import { readFile } from "node:fs/promises"
+import { PGlite } from "@electric-sql/pglite"
+
+export const owner = "10000000-0000-4000-8000-000000000001"
+export const other = "10000000-0000-4000-8000-000000000002"
+export const sender = "20000000-0000-4000-8000-000000000001"
+
+// PostgreSQL in memory only. Load the actual public table definitions and
+// migration, without executing the unrelated Supabase Storage setup.
+export async function proposalDb() {
+  const db = new PGlite()
+  const schema = await readFile(new URL("../../lib/db/schema.sql", import.meta.url), "utf8")
+  const migration = await readFile(new URL("../../supabase/migrations/20261228_pingu_proposals.sql", import.meta.url), "utf8")
+  await db.exec(
+    "CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;" +
+    "CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY, raw_app_meta_data jsonb);",
+  )
+  await db.query("INSERT INTO auth.users VALUES ($1, $3), ($2, $3)", [owner, other, JSON.stringify({ role: "admin" })])
+  await db.exec(schema.slice(schema.indexOf("-- 2. Posts table"), schema.indexOf("-- 5. Storage bucket")))
+  await db.exec(schema.slice(schema.indexOf("CREATE TABLE IF NOT EXISTS public.tinker_entries"), schema.indexOf("-- 12. 返景")))
+  await db.exec(migration)
+  await db.exec(migration)
+  return db
+}

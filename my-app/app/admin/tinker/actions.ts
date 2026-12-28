@@ -13,16 +13,19 @@ import {
 } from "@/lib/db/tinker"
 import { sanitizeSlug } from "@/lib/slug"
 import { parseMarkdown } from "@/lib/markdown"
+import { requireAdmin } from "@/lib/auth"
 
 export async function getAdminTinkerEntries(
   options: { status?: TinkerStatus; limit?: number } = {},
 ): Promise<TinkerEntry[]> {
+  await requireAdmin()
   return getTinkerEntries({ ...options, limit: options.limit ?? 100 })
 }
 
 export async function getAdminTinkerEntryBySlug(
   slug: string,
 ): Promise<TinkerEntry | null> {
+  await requireAdmin()
   return getTinkerEntryBySlug(slug)
 }
 
@@ -37,7 +40,7 @@ export type TinkerEntryFormData = {
   sort_order: string
 }
 
-function resolveSlug(topic: string, slug: string, existingId?: string): string {
+function resolveSlug(topic: string, slug: string): string {
   let next = sanitizeSlug(slug.trim() || topic.trim())
   if (!next) {
     // Chinese/non-ASCII topics sanitize to empty — fall back to a short
@@ -53,8 +56,9 @@ export async function saveTinkerEntryAction(
 ): Promise<
   { success: true; entry: TinkerEntry } | { success: false; error: string }
 > {
+  await requireAdmin()
   try {
-    const slug = resolveSlug(formData.topic, formData.slug, existingId)
+    const slug = resolveSlug(formData.topic, formData.slug)
 
     // Build a clean source object — drop empty keys so the jsonb stays tidy.
     const src = formData.source
@@ -107,6 +111,7 @@ export async function saveTinkerEntryAction(
 export async function deleteTinkerEntryAction(
   id: string,
 ): Promise<{ success: true } | { success: false; error: string }> {
+  await requireAdmin()
   try {
     await deleteTinkerEntry(id)
     revalidatePath("/portrait/tinker")

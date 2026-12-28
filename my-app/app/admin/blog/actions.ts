@@ -14,6 +14,7 @@ import {
   PostStatus,
 } from "@/lib/db/posts"
 import { generateSlug } from "@/lib/slug"
+import { requireAdmin } from "@/lib/auth"
 
 export async function logout() {
   const supabase = await createClient()
@@ -24,10 +25,12 @@ export async function logout() {
 export async function getAdminPosts(
   options: { status?: PostStatus; limit?: number; offset?: number } = {}
 ): Promise<Post[]> {
+  await requireAdmin()
   return getPosts({ ...options, limit: options.limit ?? 100 })
 }
 
 export async function getAdminPostBySlug(slug: string): Promise<Post | null> {
+  await requireAdmin()
   return getPostBySlug(slug)
 }
 
@@ -57,6 +60,7 @@ export async function savePostAction(
   formData: PostFormData,
   existingId?: string
 ): Promise<{ success: true; post: Post } | { success: false; error: string }> {
+  await requireAdmin()
   try {
     const prepared = await parseAndPreparePost(formData.content_markdown, {
       title: formData.title,
@@ -107,6 +111,7 @@ export async function savePostAction(
 export async function deletePostAction(
   id: string
 ): Promise<{ success: true } | { success: false; error: string }> {
+  await requireAdmin()
   try {
     await deletePost(id)
     revalidatePath("/")

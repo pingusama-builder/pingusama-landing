@@ -36,7 +36,8 @@ export default function ChatFab() {
     }
   }, [])
 
-  if (!checked || !admin || pathname?.startsWith("/admin/chat")) return null
+  if (!checked || !admin || pathname?.startsWith("/admin/chat")
+      || pathname?.startsWith("/admin/proposals") || pathname?.startsWith("/oauth/")) return null
 
   return (
     <Link

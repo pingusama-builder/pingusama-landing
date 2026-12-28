@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
+import { cache } from "react"
 
 export type User = {
   id: string
@@ -11,7 +12,8 @@ export function isAdmin(user: User | null): boolean {
   return user?.app_metadata?.role === "admin"
 }
 
-export async function getCurrentUser(): Promise<User | null> {
+// Deduplicate admin page, action and header checks within one React request.
+export const getCurrentUser = cache(async function getCurrentUser(): Promise<User | null> {
   const supabase = await createClient()
   const { data, error } = await supabase.auth.getUser()
 
@@ -24,7 +26,7 @@ export async function getCurrentUser(): Promise<User | null> {
     email: data.user.email,
     app_metadata: data.user.app_metadata as { role?: string } | undefined,
   }
-}
+})
 
 export async function requireAdmin(): Promise<User> {
   const user = await getCurrentUser()

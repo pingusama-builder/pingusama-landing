@@ -4,6 +4,17 @@ const nextConfig: NextConfig = {
   output: "standalone",
   images: { unoptimized: true },
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  async headers() {
+    const headers = [
+      { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+      { key: "Referrer-Policy", value: "no-referrer" },
+      { key: "Cache-Control", value: "private, no-store" },
+    ];
+    return [
+      { source: "/oauth/:path*", headers },
+      { source: "/admin/proposals/:path*", headers },
+    ];
+  },
   async rewrites() {
     return [
       { source: "/portrait/atlas", destination: "/portrait/atlas.html" },

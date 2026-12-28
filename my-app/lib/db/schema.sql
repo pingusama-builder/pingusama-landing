@@ -490,3 +490,6 @@ INSERT INTO storage.buckets (id, name, public, file_size_limit)
 VALUES ('afterglow-files', 'afterglow-files', false, 5242880)
 ON CONFLICT (id) DO UPDATE SET public = false, file_size_limit = 5242880;
 
+-- The private Dot inbox, OAuth grants and publication RPCs live in the
+-- idempotent supabase/migrations/20261228_pingu_proposals.sql. Apply it
+-- after this base schema, as with the other standalone app migrations.
