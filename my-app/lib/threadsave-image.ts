@@ -30,13 +30,20 @@ function imageSignature(data: Buffer, type: string) {
   }
 }
 
-export async function readImage(snapshot: Snapshot, input: z.infer<typeof imageInput>) {
+export async function readImage(snapshot: Snapshot, input: z.infer<typeof imageInput>, loadHero?: () => Promise<Buffer | null>) {
   const { archive_code, image_index = 1 } = input
   const archive = activeArchive(snapshot, archive_code)
   if (!archive) return { error: "not_found" }
   const media = rootImages(archive)[image_index - 1]
   const ref = { archive_code, image_index }
   if (!media) return { ...ref, status: "no_saved_image" }
+  if (image_index === 1 && loadHero) {
+    // A stale handle, deletion or database outage is not permission to
+    // request a previously saved URL. Only fall back on a known cache miss.
+    const jpeg = await loadHero()
+    return jpeg ? { ...ref, status: "image_attached", source: "synced_thumbnail", jpeg }
+      : { ...ref, status: "image_unavailable", hint: "Refresh the saved post and retry." }
+  }
   const url = new URL(media.url)
   if (!isImageOrigin(url)) return { ...ref, status: "unsupported_origin" }
   let res: IncomingMessage | undefined
@@ -61,7 +68,7 @@ export async function readImage(snapshot: Snapshot, input: z.infer<typeof imageI
     // Re-encode a bounded first frame and strip metadata before sharing it.
     const jpeg = await sharp(data, { limitInputPixels: 20_000_000, failOn: "error" })
       .rotate().resize(1280, 1280, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()
-    return { ...ref, status: "image_attached", jpeg }
+    return { ...ref, status: "image_attached", source: "original_cdn", jpeg }
   } catch {
     return { ...ref, status: "image_unavailable" }
   } finally {

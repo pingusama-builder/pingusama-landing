@@ -71,7 +71,7 @@ export default async function AuthorizePage({
       {library ? <>
         <ul>
           <li>按分類、關鍵字同收藏時間搜尋已同步嘅貼文</li>
-          <li>讀取貼文同已保存嘅回覆。問到主圖時，Pingu 會向 Instagram 或 Facebook 圖片原站取圖交畀 ChatGPT 同 Dots，唔會分享簽名網址。</li>
+          <li>讀取貼文同已保存嘅回覆。問到主圖時，Pingu 會優先將手機已同步嘅縮圖交畀 ChatGPT 同 Dots。未同步或查閱其他圖片時，先會向 Instagram 或 Facebook 圖片原站取圖，唔會分享簽名網址。</li>
         </ul>
         <strong>唔會提供私人筆記、回收筒或手機配對碼，亦唔可以改動任何收藏。</strong>
         <p>你可以喺「Threadsave → Dots 連接」隨時撤銷授權。確認後會返回 chatgpt.com。</p>

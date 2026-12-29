@@ -5,7 +5,9 @@ import type { PGlite } from "@electric-sql/pglite"
 
 const names = new Set(["pingu_mcp_clients", "pingu_mcp_grants", "content_proposals", "posts", "tinker_entries",
   "threadsave_archive", "threadsave_mcp_clients", "threadsave_mcp_grants"])
-const procedures = new Set(["pingu_mcp_identity", "pingu_submit_proposal", "pingu_review_proposal", "threadsave_mcp_identity"])
+const procedures = new Set(["pingu_mcp_identity", "pingu_submit_proposal", "pingu_review_proposal", "threadsave_mcp_identity",
+  "threadsave_publish", "threadsave_admin", "threadsave_hero_paired", "threadsave_put_hero",
+  "threadsave_hero_index", "threadsave_get_hero"])
 function ident(value: string) {
   if (!/^[a-z][a-z0-9_]*$/.test(value)) throw new Error("unknown identifier")
   return '"' + value + '"'

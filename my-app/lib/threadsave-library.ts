@@ -1,4 +1,8 @@
-import type { SavedThread } from './threadsave-sync';
+import type { HeroIndex, SavedThread } from './threadsave-sync';
+
+export function heroVersion(index: HeroIndex | null | undefined, code: string) {
+  return index && Object.hasOwn(index.versions, code) ? index.versions[code] : undefined;
+}
 export type LibraryFilter = { scope: 'all' | 'starred' | 'trash' | 'category'; category: string; query: string };
 export function filterArchives(archives: SavedThread[], filter: LibraryFilter): SavedThread[] {
   const terms = filter.query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);

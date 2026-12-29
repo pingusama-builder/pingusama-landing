@@ -1,5 +1,6 @@
 import { z } from "zod"
-import type { SavedThread, Snapshot } from "./threadsave-sync"
+import type { HeroIndex, SavedThread, Snapshot } from "./threadsave-sync"
+import { heroVersion } from "./threadsave-library"
 
 export const archiveCode = z.string().regex(/^[A-Za-z0-9_-]{3,100}$/)
   .describe("Use the archive_code returned by search_threadsave, never a URL.")
@@ -44,9 +45,11 @@ export function isImageOrigin(u: URL) {
     /(?:^|\.)(?:cdninstagram\.com|fbcdn\.net)$/.test(u.hostname)
 }
 
-function imageInfo(a: SavedThread) {
+function imageInfo(a: SavedThread, heroes?: HeroIndex | null) {
   const images = rootImages(a)
   if (!images.length) return { image_links: 0, hero_image: "no_saved_link" }
+  if (heroVersion(heroes, a.code)) return { image_links: images.length, hero_image: "synced_thumbnail" }
+  if (heroes === null) return { image_links: images.length, hero_image: "thumbnail_status_unavailable" }
   // An expiry parameter can only give a hint. Never send the signed URL,
   // request an image or claim to have inspected pixels during a text query.
   const u = new URL(images[0].url)
@@ -58,12 +61,12 @@ function imageInfo(a: SavedThread) {
 
 // Project only the fields covered by the read consent. No raw archive, notes,
 // tracking parameters, device identifiers or media URLs go to the client.
-function summary(a: SavedThread) {
+function summary(a: SavedThread, heroes?: HeroIndex | null) {
   return {
     archive_code: a.code, category: a.category, starred: a.starred, url: permalink(a.url),
     author: root(a)?.username || null, saved_at: a.savedAt ? new Date(a.savedAt).toISOString() : null,
     saved_date_hk: localDay(a.savedAt), saved_replies: a.posts.length - (root(a) ? 1 : 0),
-    ...imageInfo(a), text_source: root(a)?.text?.trim() ? "post" : a.preview.trim() ? "preview" : "link_only",
+    ...imageInfo(a, heroes), text_source: root(a)?.text?.trim() ? "post" : a.preview.trim() ? "preview" : "link_only",
   }
 }
 
@@ -86,7 +89,7 @@ function excerpt(s: string) {
   return letters.length > 480 ? letters.slice(0, 480).join("") + "…" : letters.join("")
 }
 
-export function search(snapshot: Snapshot, input: z.infer<typeof searchInput>) {
+export function search(snapshot: Snapshot, input: z.infer<typeof searchInput>, heroes?: HeroIndex | null) {
   const { category, query, saved_from, saved_through, starred_only, offset = 0, limit = 5 } = input
   if (saved_from && saved_through && saved_from > saved_through) return { error: "invalid_date_range" }
   const exact = category && (snapshot.categories.find(c => c === category)
@@ -107,7 +110,7 @@ export function search(snapshot: Snapshot, input: z.infer<typeof searchInput>) {
   return { ...results, category: exact ?? null, order: "saved_at_desc", items: results.items.map(a => {
     const reply = terms.length ? a.posts.find(p => p.code !== a.code &&
       terms.some(t => normalize(p.text).includes(t) || normalize(p.username).includes(t))) : undefined
-    return { ...summary(a), excerpt: excerpt(original(a)),
+    return { ...summary(a, heroes), excerpt: excerpt(original(a)),
       ...(reply && { matching_reply: { author: reply.username, excerpt: excerpt(reply.text) } }) }
   }) }
 }
@@ -116,7 +119,7 @@ export function activeArchive(snapshot: Snapshot, code: string) {
   return snapshot.archives.find(a => a.code === code && a.deletedAt === 0)
 }
 
-export function readSaved(snapshot: Snapshot, input: z.infer<typeof readInput>) {
+export function readSaved(snapshot: Snapshot, input: z.infer<typeof readInput>, heroes?: HeroIndex | null) {
   const { archive_code, include_replies = false, offset = 0, limit = 4 } = input
   const a = activeArchive(snapshot, archive_code)
   if (!a) return { error: "not_found" }
@@ -134,5 +137,5 @@ export function readSaved(snapshot: Snapshot, input: z.infer<typeof readInput>) 
       ...meta, part: i + 1, parts: count, text: chars.slice(i * 3000, (i + 1) * 3000).join(""),
     }))
   })
-  return { ...summary(a), includes_replies: include_replies, ...page(sections, offset, limit) }
+  return { ...summary(a, heroes), includes_replies: include_replies, ...page(sections, offset, limit) }
 }

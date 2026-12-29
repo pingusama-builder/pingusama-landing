@@ -10,6 +10,8 @@ import { GET as libraryMetadata } from "@/app/.well-known/oauth-protected-resour
 import { GET as serverMetadata } from "@/app/.well-known/oauth-authorization-server/threadsave/route"
 import { POST as exchange } from "@/app/threadsave/oauth/token/route"
 import { POST as library } from "@/app/threadsave/mcp/route"
+import { PUT as putHero } from "@/app/api/threadsave-sync/hero/[archiveCode]/route"
+import { digest } from "@/lib/threadsave-sync"
 import { POST as proposals } from "@/app/mcp/route"
 import { chatgptRedirect, proposalOAuth, threadsaveOAuth as oauth, issuer } from "@/lib/proposals/oauth"
 import { other, owner, proposalDb } from "../isolated/proposal-db"
@@ -50,7 +52,7 @@ beforeAll(async () => {
 }, 60000)
 
 beforeEach(async () => {
-  await db.exec("TRUNCATE threadsave_mcp_clients, threadsave_mcp_grants, pingu_mcp_clients, pingu_mcp_grants")
+  await db.exec("TRUNCATE threadsave_heroes, threadsave_mcp_clients, threadsave_mcp_grants, pingu_mcp_clients, pingu_mcp_grants")
   await db.query("UPDATE public.threadsave_archive SET payload = $1, accepted_at = now() WHERE id=1", [JSON.stringify(snapshot())])
   client = await oauth.registerClient(owner, chatgptRedirect)
 })
@@ -177,6 +179,48 @@ describe("isolated Threadsave OAuth and MCP", () => {
       serveImage(200, "image/png", [Buffer.alloc(4_000_000), Buffer.alloc(3_000_000)])
       expect((await image()).structuredContent).toMatchObject({ status: "image_too_large" })
       expect((await image()).structuredContent).toMatchObject({ status: "image_unavailable" })
+      // A real phone-shaped PUT should reach this same OAuth client as an
+      // image block, even when the original URL expired. No CDN or URL leak.
+      const saved = snapshot()
+      saved.archives[0].posts[0].media[0].url = "https://s.cdninstagram.com/a.jpg?oe=00000001&secret=PRIVATE"
+      saved.archives[0].posts[0].media.push({ kind: "image", url: "https://s.cdninstagram.com/b.jpg" })
+      const phone = "b".repeat(64)
+      await db.query("UPDATE threadsave_archive SET key_hash=$1, device_id=$2, revision=1, payload=$3 WHERE id=1",
+        [digest(phone), saved.device_id, JSON.stringify(saved)])
+      const thumb = await sharp(png).resize(512).jpeg().toBuffer()
+      const put = await putHero(new Request(origin + "/api/threadsave-sync/hero/ROOT123", {
+        method: "PUT", body: new Uint8Array(thumb), headers: {
+          "Authorization": "Bearer " + phone, "Content-Type": "image/jpeg", "X-Content-SHA256": digest(thumb),
+          "X-Threadsave-Revision": "1", "X-Threadsave-Device": saved.device_id,
+        },
+      }), { params: Promise.resolve({ archiveCode: "ROOT123" }) })
+      expect(put.status).toBe(200)
+      cdn.mockClear()
+      const matches = await call("search_threadsave")
+      const savedPost = await call("get_threadsave_post", { archive_code: "ROOT123" })
+      expect(matches.structuredContent).toMatchObject({ items: [{ hero_image: "synced_thumbnail", image_links: 2 }] })
+      expect(savedPost.structuredContent).toMatchObject({ hero_image: "synced_thumbnail" })
+      const synced = await image()
+      expect(synced.structuredContent).toMatchObject({ status: "image_attached", source: "synced_thumbnail" })
+      expect(synced.content).toEqual([expect.objectContaining({ type: "text" }),
+        { type: "image", mimeType: "image/jpeg", data: thumb.toString("base64") }])
+      expect(JSON.stringify([matches, savedPost, synced.structuredContent])).not.toMatch(/PRIVATE|cdninstagram|versions|jpeg|sha256|used_bytes/)
+      expect(cdn).not.toHaveBeenCalled()
+      await db.exec("ALTER FUNCTION threadsave_hero_index(uuid,timestamptz) RENAME TO unavailable_test_index")
+      try {
+        expect((await image()).structuredContent).toMatchObject({ status: "image_unavailable" })
+        expect((await call("search_threadsave")).structuredContent).toMatchObject({ items: [{ hero_image: "thumbnail_status_unavailable" }] })
+        expect(cdn).not.toHaveBeenCalled()
+      } finally {
+        await db.exec("ALTER FUNCTION unavailable_test_index(uuid,timestamptz) RENAME TO threadsave_hero_index")
+      }
+      serveImage(403, "text/plain", [])
+      expect((await image({ image_index: 2 })).structuredContent).toMatchObject({ http_status: 403 })
+      expect(cdn).toHaveBeenCalledTimes(1)
+      saved.archives[0].deletedAt = 100
+      await db.query("UPDATE threadsave_archive SET payload=$1", [JSON.stringify(saved)])
+      expect((await image()).structuredContent).toMatchObject({ error: "not_found" })
+      expect(cdn).toHaveBeenCalledTimes(1)
       for (const invalid of [{ owner_id: other }, { include_deleted: true }, { limit: 5000 }, { scope: "trash" }]) {
         expect((await call("search_threadsave", invalid)).isError).toBe(true)
       }

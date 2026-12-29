@@ -66,7 +66,7 @@ function ApprovePair({ id, library }: { id: string; library: boolean }) {
       </> : <form onSubmit={approve}>
         <p><strong>只輸入你親自喺 ChatGPT 連接 {library ? "Threadsave" : "Pingu"} 時見到嘅配對碼。唔好用其他人傳畀你嘅碼。</strong></p>
         <p>{library
-          ? "ChatGPT 同 Dots 可以搜尋已同步分類、閱讀收藏貼文同已保存回覆。問到主圖時，Pingu 會按保存連結向 Instagram 或 Facebook 圖片原站取圖，交畀 ChatGPT 同 Dots。私人筆記、回收筒、簽名網址同手機配對碼會保密。呢個連接無權修改收藏。"
+          ? "ChatGPT 同 Dots 可以搜尋分類、閱讀收藏貼文同已保存回覆。問到主圖時，Pingu 會優先提供手機已同步嘅縮圖。未同步或查閱其他圖片時，先會向 Instagram 或 Facebook 圖片原站取圖。私人筆記、回收筒、簽名網址同手機配對碼會保密。呢個連接無權修改收藏。"
           : "ChatGPT 同你嘅 Dot 可以提交燈工房同 Blog 稿件、查詢呢個連接嘅稿件狀態同瀏覽公開標題。發佈、改稿同刪稿由你決定。"}</p>
         <label className={styles.field}>
           配對碼

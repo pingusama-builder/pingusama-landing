@@ -5,13 +5,15 @@ export type ThreadPost = { code: string; username: string; text: string; url: st
 export type SavedThread = { code: string; url: string; sharedText: string; savedAt: number; capturedAt: number; category: string; tags: string[]; note: string; starred: boolean; deletedAt: number; reportedReplies: number | null; preview: string; captureNote: string; posts: ThreadPost[] };
 export type Snapshot = { schema: 1; device_id: string; revision: number; categories: string[]; archives: SavedThread[] };
 export type Receipt = { status: number; revision?: number; accepted_at?: string; payload_hash?: string };
+export type HeroIndex = { versions: Record<string, string>; used_bytes: number };
 export interface ThreadsaveRepository {
-  read(owner: string): Promise<{ payload: Snapshot | null; accepted_at: string | null } | null>;
+  read(owner: string): Promise<{ payload: Snapshot | null; accepted_at: string | null; heroes?: HeroIndex | null } | null>;
   publish(keyHash: string, payload: Snapshot, payloadHash: string): Promise<Receipt>;
   admin(owner: string, action: string, keyHash: string | null): Promise<{ status: number }>;
 }
 export const MAX_BYTES = 4_000_000;
-export const digest = (s: string) => createHash('sha256').update(s).digest('hex');
+export const digest = (s: string | Uint8Array) => createHash('sha256').update(s).digest('hex');
+export const phoneToken = (req: Request) => /^Bearer ([a-f0-9]{64})$/.exec(req.headers.get('authorization') ?? '')?.[1];
 export const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Vary': 'Cookie' } });
 const invalid = (): never => { throw new Error('Invalid archive'); };
 function object(x: unknown, fields: string[]): Record<string, unknown> {
@@ -57,11 +59,18 @@ export function validateSnapshot(input: unknown): Snapshot {
   }
   return input as Snapshot;
 }
-async function readBody(req: Request): Promise<string> {
+export async function readBounded(req: Request, limit: number): Promise<Buffer> {
+  if (Number(req.headers.get('content-length')) > limit) throw new RangeError();
   const reader = req.body?.getReader(); if (!reader) return invalid();
   const chunks: Uint8Array[] = []; let size = 0;
-  for (;;) { const { value, done } = await reader.read(); if (done) break; size += value.length; if (size > MAX_BYTES) { await reader.cancel(); throw new RangeError(); } chunks.push(value); }
-  return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > limit) { await reader.cancel(); throw new RangeError(); }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
 }
 export function makeHandlers(repo: ThreadsaveRepository, owner: () => Promise<string | null>) {
   return {
@@ -69,15 +78,15 @@ export function makeHandlers(repo: ThreadsaveRepository, owner: () => Promise<st
       try {
         const id = await owner(); if (!id) return reply({ error: 'Unauthorized' }, 401);
         const row = await repo.read(id); if (!row) return reply({ error: 'Forbidden' }, 403);
-        return reply({ categories: row.payload?.categories ?? [], archives: row.payload?.archives ?? [], accepted_at: row.accepted_at });
+        return reply({ categories: row.payload?.categories ?? [], archives: row.payload?.archives ?? [], accepted_at: row.accepted_at, heroes: row.heroes });
       } catch { return reply({ error: '收藏暫時無法讀取，請稍後重試。' }, 503); }
     },
     async POST(req: Request) {
-      const token = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.get('authorization') ?? '')?.[1];
+      const token = phoneToken(req);
       if (!token) return reply({ error: 'Unauthorized' }, 401);
       if (req.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return reply({ error: 'JSON required' }, 415);
       let raw: string; let payload: Snapshot;
-      try { raw = await readBody(req); payload = validateSnapshot(JSON.parse(raw)); }
+      try { raw = new TextDecoder('utf-8', { fatal: true }).decode(await readBounded(req, MAX_BYTES)); payload = validateSnapshot(JSON.parse(raw)); }
       catch (e) { return reply({ error: e instanceof RangeError ? '收藏文字超過 4 MB，未有截斷或覆蓋網站資料。' : '收藏格式未能識別，請更新 App。' }, e instanceof RangeError ? 413 : 400); }
       try {
         const result = await repo.publish(digest(token), payload, digest(raw));

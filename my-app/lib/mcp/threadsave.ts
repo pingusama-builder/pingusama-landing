@@ -1,9 +1,10 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js"
-import { threadsaveRepository } from "@/lib/db/threadsave"
+import { getHero, threadsaveRepository } from "@/lib/db/threadsave"
 import { threadsaveOAuth } from "@/lib/proposals/oauth"
 import type { Sender } from "@/lib/proposals/schema"
-import { validateSnapshot, type Snapshot } from "@/lib/threadsave-sync"
+import { validateSnapshot, type HeroIndex, type Snapshot } from "@/lib/threadsave-sync"
+import { heroVersion } from "@/lib/threadsave-library"
 import { imageInput, readImage } from "@/lib/threadsave-image"
 import { categories, categoriesInput, readInput, readSaved, search, searchInput } from "@/lib/threadsave-reader"
 import { serveMcp } from "./serve"
@@ -28,12 +29,12 @@ function createServer({ owner_id }: Sender) {
       "the contents or availability of an image. Clearly distinguish text from direct visual evidence.",
   })
 
-  async function query(run: (snapshot: Snapshot) => Record<string, unknown> | Promise<Record<string, unknown>>) {
+  async function query(run: (snapshot: Snapshot, heroes: HeroIndex | null) => Record<string, unknown> | Promise<Record<string, unknown>>) {
     try {
       const row = await threadsaveRepository.read(owner_id)
       if (!row?.payload) return response({ error: "not_synced", hint: "Sync from the Threadsave phone app first." })
       const archive = validateSnapshot(row.payload)
-      return response({ synced_at: row.accepted_at, time_zone: "Asia/Hong_Kong", ...await run(archive) })
+      return response({ synced_at: row.accepted_at, time_zone: "Asia/Hong_Kong", ...await run(archive, row.heroes ?? null) })
     } catch {
       return response({ error: "threadsave_unavailable" })
     }
@@ -46,20 +47,25 @@ function createServer({ owner_id }: Sender) {
   server.registerTool("search_threadsave", {
     ...readOnly, title: "搜尋 Threadsave 收藏", inputSchema: searchInput,
     description: "Search saved Threads posts by category, keywords, dates or stars. " +
-      "Returns newest saves, dates, excerpts, links and image counts. " +
+      "Returns newest saves, dates, excerpts, links, image counts and synced thumbnail availability. " +
       "For details use get_threadsave_post. Use next_offset for more.",
-  }, input => query(snapshot => search(snapshot, input)))
+  }, input => query((snapshot, heroes) => search(snapshot, input, heroes)))
   server.registerTool("get_threadsave_post", {
     ...readOnly, title: "閱讀 Threadsave 貼文同回覆", inputSchema: readInput,
     description: "Read a saved post by archive_code. Include saved replies to answer follow-up questions about the discussion. " +
       "More sections may follow via next_offset. Only captured text is available, not necessarily every reply.",
-  }, input => query(snapshot => readSaved(snapshot, input)))
+  }, input => query((snapshot, heroes) => readSaved(snapshot, input, heroes)))
   server.registerTool("get_threadsave_image", {
     ...readOnly, annotations: { ...readOnly.annotations, openWorldHint: true },
     title: "查看 Threadsave 貼文主圖", inputSchema: imageInput,
-    description: "Use only when the user asks about images in a saved post. Fetch one image from its saved Instagram " +
-      "or Facebook CDN link. Only describe what you can see in an attached image. If missing, report the status.",
-  }, input => query(snapshot => readImage(snapshot, input)))
+    description: "Use when the user asks about images in a saved post. The first image uses the phone's synced thumbnail " +
+      "even if its link expired. Other images or unsynced saves use the saved Instagram or Facebook CDN link. " +
+      "Only describe what you can see in an attached image. If missing or unreadable, say so.",
+  }, input => query((snapshot, heroes) => {
+    if (!heroes) return readImage(snapshot, input, async () => null)
+    const version = heroVersion(heroes, input.archive_code)
+    return readImage(snapshot, input, version ? () => getHero(owner_id, version) : undefined)
+  }))
   return server
 }
 

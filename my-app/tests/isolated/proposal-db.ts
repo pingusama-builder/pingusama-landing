@@ -28,5 +28,8 @@ export async function proposalDb() {
   await db.query("UPDATE auth.users SET raw_app_meta_data = $2 WHERE id = $1", [other, JSON.stringify({ role: "admin" })])
   await db.exec(reader)
   await db.exec(reader)
+  const heroes = await readFile(new URL("../../supabase/migrations/20261229_threadsave_heroes.sql", import.meta.url), "utf8")
+  await db.exec(heroes)
+  await db.exec(heroes)
   return db
 }
