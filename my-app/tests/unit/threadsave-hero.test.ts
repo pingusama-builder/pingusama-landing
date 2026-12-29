@@ -127,12 +127,79 @@ it('enforces both byte caps, the incoming hash, JPEG decoding, dimensions and me
   expect((await put(Buffer.alloc(50_001))).status).toBe(413);
   expect((await put(Buffer.alloc(50_001), { 'content-length': '20' })).status).toBe(413);
   for (const invalid of [Buffer.from(''), Buffer.from('not an image'), Buffer.from('ffd8ff00ffd9', 'hex'),
-    Buffer.concat([jpeg.subarray(0, jpeg.length / 2), Buffer.from('ffd9', 'hex')]), await photo(30, 30).png().toBuffer(),
-    await photo(513, 10).jpeg().toBuffer(), await photo(12, 513).jpeg().toBuffer(),
-    await photo(1024, 1024).jpeg().toBuffer(), await photo(30, 30).withExif({ IFD0: { Artist: 'PRIVATE' } }).jpeg().toBuffer()]) {
+    Buffer.concat([jpeg.subarray(0, jpeg.length / 2), Buffer.from('ffd9', 'hex')]), await photo(30, 30).png().toBuffer()]) {
     expect((await put(invalid)).status).toBe(400);
   }
+  for (const oversized of [photo(513, 10), photo(12, 513), photo(1024, 1024)]) {
+    expect((await put(await oversized.jpeg().toBuffer())).status).toBe(413);
+  }
   expect((await index()).used_bytes).toBe(0);
+});
+
+// JPEG permits fill bytes before the EOI marker. Exercise the actual phone's
+// two wire sizes, independent of encoder versions and without real photos.
+function sized(jpeg: Buffer, target: number) {
+  return Buffer.concat([jpeg.subarray(0, -1), Buffer.alloc(target - jpeg.length, 0xff), jpeg.subarray(-1)]);
+}
+
+it('handles the 29,201 and 37,086 byte uploads, a split at 32 KiB and the inclusive 50 KB boundary', async () => {
+  const first = sized(await photo(342, 512).jpeg().toBuffer(), 29201);
+  const second = sized(jpeg, 37086);
+  for (const body of [first, second, sized(jpeg, 50000)]) {
+    const req = new Request(url + '/hero/ROOT123', {
+      method: 'PUT', headers: { ...auth, 'content-length': String(body.length), 'content-type': 'image/jpeg',
+        'x-threadsave-device': saved.device_id, 'x-threadsave-revision': '1', 'x-content-sha256': digest(body) },
+      body: new ReadableStream({ start(c) {
+        for (let i = 0; i < body.length; i += 16384) c.enqueue(body.subarray(i, i + 16384));
+        c.close();
+      } }), duplex: 'half',
+    } as RequestInit);
+    const result = await PUT(req, { params: Promise.resolve({ archiveCode: 'ROOT123' }) });
+    expect(result.status).toBe(200);
+    expect(await result.json()).toMatchObject({ bytes: body.length, sha256: digest(body) });
+    const response = await get((await index()).versions.ROOT123);
+    expect(Buffer.from(await response.arrayBuffer()).equals(body)).toBe(true);
+  }
+});
+
+it('strips JPEG metadata and auxiliary images, but receipts acknowledge the exact phone bytes', async () => {
+  const tagged = await photo(384, 512).withExif({ IFD0: { Artist: 'PRIVATE' } }).jpeg().toBuffer();
+  const xmp = await photo(384, 512).withXmp(
+    '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
+    '<rdf:Description xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/" hdrgm:Version="1.0" hdrgm:Note="PRIVATE"/></rdf:RDF></x:xmpmeta>'
+  ).jpeg().toBuffer();
+  const gain = await photo(96, 128).jpeg().toBuffer();
+  const combined = Buffer.concat([xmp, sized(gain, 37086 - xmp.length)]);
+  const oriented = await photo(384, 512).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+  for (const image of [tagged, combined, oriented]) {
+    const res = await put(image);
+    expect(res.status).toBe(200);
+    const receipt = await res.json();
+    expect(receipt).toMatchObject({ archive_code: 'ROOT123', revision: 1, sha256: digest(image), bytes: image.length });
+    const before = await index();
+    const stored = Buffer.from(await (await get(before.versions.ROOT123)).arrayBuffer());
+    expect(before.used_bytes).toBe(stored.length);
+    expect(before.used_bytes).toBeLessThanOrEqual(50000);
+    const meta = await sharp(stored).metadata();
+    expect([meta.width, meta.height]).toEqual(image === oriented ? [512, 384] : [384, 512]);
+    expect(meta.exif || meta.xmp || meta.iptc || meta.comments?.length).toBeFalsy();
+    expect(stored.includes('PRIVATE')).toBe(false);
+    expect(stored.indexOf(Buffer.from([0xff, 0xd8, 0xff]), 3)).toBe(-1);
+    expect(await (await put(image)).json()).toEqual(receipt);
+    expect(await index()).toEqual(before);
+  }
+});
+
+it('distinguishes transport, checksum and JPEG failures without exposing request data', async () => {
+  for (const [res, reason] of [
+    [await put(jpeg, { 'content-length': String(jpeg.length + 1) }), 'length'],
+    [await put(jpeg, { 'x-content-sha256': digest('wrong') }), 'checksum'],
+    [await put(Buffer.from('private-invalid-jpeg')), 'jpeg_signature'],
+    [await put(Buffer.from('ffd8ff01ffd9', 'hex')), 'jpeg_decode'],
+  ] as const) {
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'hero_not_saved', reason });
+  }
 });
 
 it('serves bytes only to the current administrator who owns the library, never the phone, a guest or another admin', async () => {

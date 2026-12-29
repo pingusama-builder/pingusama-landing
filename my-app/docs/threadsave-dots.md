@@ -51,4 +51,10 @@
 - 每張最多 50,000 bytes，圖庫按實際 JPEG 合共最多 50,000,000 bytes。重傳同圖只計一次，替換只計新圖。滿額唔會踢走舊圖。回收筒、移除或換來源會即時禁止讀取舊圖。保留嘅舊資料仍佔配額，同一篇同一來源復原時可重用，直到同一篇新圖成功取代。
 - 網頁圖片要有擁有人登入狀態，讀取時重新核對目前版本。Dots 搜尋嘅 `hero_image=synced_thumbnail` 只表示有縮圖。讀圖回執應有 `source=synced_thumbnail` 同實際 MCP image block，先代表伺服器有交圖。正式 Dots 能否辨認內容要另行實測。
 
+### 部分上傳後停低
+
+- Android 0.4.1 每次只送一張。收到 400 或其他暫時錯誤時，會保留已成功嘅回執，停低餘下工作。對照手機「複製同步除錯記錄」同網站同一時間嘅 `threadsave.hero.reject`。先查 `body`／`length`／`checksum`，再查 `jpeg_signature`／`jpeg_decode` 同 `store`／`receipt`。唔好記錄檔案內容、配對碼、完整網址或雜湊。
+- 縮圖上傳時先核對原始長度同 SHA-256。已配對嘅有效 JPEG 如帶有 EXIF、XMP 或附加影像，Pingu 會按正確方向將主圖重新編碼，移除附加資料。手機回執對應原始傳輸，資料庫核對同計算清理後嘅實際儲存量。普通乾淨 JPEG 原樣保留。單張超過 50,000 bytes 或長邊超過 512 px 會回 413，手機略過該張繼續。
+- 修正後重新按「同步最新收藏」即可由未完成嗰張續傳，毋須轉換手機配對碼。
+
 喺 `my-app` 可執行 `npm test -- tests/unit/threadsave- tests/unit/proposal-mcp.test.ts --maxWorkers=1`。使用隔離 PGlite 同假資料，涵蓋 OAuth、權限、主圖重傳／換圖／配額、圖片讀取、搜尋同私密欄位。
