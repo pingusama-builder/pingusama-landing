@@ -106,6 +106,58 @@
   border-radius: 5px;
 }
 .kind[data-kind="tinker"] { color: #335a52; border-color: #97a998; background: #ebedda; }
+.kind[data-kind="tbr"] { color: #3b5665; border-color: #96abb1; background: #e7edeb; white-space: nowrap; }
+.letter:has(.kind[data-kind="tbr"]) { grid-template-columns: auto 1fr auto auto; }
+.bulk, .bulk label, .bookRow, .bookLink, .check, .confirmRow, .bookPreview {
+  display: flex;
+  align-items: center;
+}
+.bulk {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--rule);
+  background: #f3ebd7;
+}
+.bulk label, .check { gap: 12px; font-size: 15px; font-weight: 650; cursor: pointer; }
+.bulk input, .check input { width: 19px; height: 19px; accent-color: var(--rust); cursor: pointer; }
+.bookRow { padding-right: 22px; }
+.bookRow:focus-within, .bookRow:hover { background: #f6ecd7; }
+.bookRow[data-picked="true"] { background: #edf0e1; }
+.check { padding: 20px 16px 20px 22px; align-self: stretch; }
+.bookLink { flex: 1; gap: 20px; min-width: 0; padding: 17px 0; border: 0; color: var(--ink); }
+.bookLink:hover, .batchLink:hover { color: var(--rust); }
+.bookDetails { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.bookDetails small, .bookDetails time, .confirmRow small, .bookPreview small {
+  color: var(--muted);
+  font: 500 14px/1.55 var(--font-body);
+}
+.bookDetails time { display: inline-block; margin-left: 8px; }
+.batchLink { font-size: 14px; font-weight: 700; color: var(--rust); margin-left: 20px; white-space: nowrap; }
+.cover {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  aspect-ratio: 2 / 3;
+  flex: none;
+  border-radius: 3px 5px 5px 3px;
+  border: 1px solid #cdbda5;
+  background: #f2ebdc;
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+}
+.cover img { display: block; width: 100%; height: 100%; object-fit: contain; min-height: 0; }
+.confirmRow { gap: 18px; padding: 14px 0; border-top: 1px solid #d8c9ac; }
+.confirmRow small, .bookPreview small { display: block; margin-top: 6px; }
+.confirmRow .cover { width: 100px; }
+.bookPreview { gap: 30px; flex-wrap: wrap; }
+.bookPreview > :not(.cover) { flex: 1 1 230px; min-width: 0; }
+.bookPreview .cover { width: min(220px, 100%); }
+.bookPreview .cover:has(img) { aspect-ratio: auto; }
+.bookPreview .cover img { height: auto; }
+.bookPreview p { margin: 6px 0; }
 .label { font-size: 19px; font-family: var(--font-serif); font-weight: 650; line-height: 1.55; }
 .unread {
   width: .45em;
@@ -221,6 +273,22 @@
 .notice a { color: #6f371e; font-weight: 700; }
 .error { background: #ffead9; border-color: #ba8066; color: #7a301f; }
 @media (max-width: 720px) {
+  .letter:has(.kind[data-kind="tbr"]) { grid-template-columns: auto 1fr auto; }
+  .bulk { padding: 12px 14px; }
+  .bulk label { font-size: 14px; gap: 8px; }
+  .check { padding: 18px 10px 18px 14px; }
+  .bookRow { position: relative; padding-right: 12px; align-items: stretch; }
+  .bookLink { gap: 12px; padding: 16px 0; }
+  .bookLink .cover { width: 52px; }
+  .bookDetails .kind { font-size: 12px; padding: 2px 6px; }
+  .bookDetails time { display: block; margin: 3px 0 0; font-size: 12px; }
+  .batchLink { position: absolute; top: 18px; right: 14px; font-size: 13px; }
+  .bookRow:has(.batchLink) .bookDetails > span:first-child { padding-right: 28px; }
+  .bookDetails .label { font-size: 17px; }
+  .bookDetails small { font-size: 13px; }
+  .bookPreview { gap: 16px; }
+  .bookPreview .cover { width: min(178px, 100%); }
+  .confirmRow .cover { width: 82px; }
   .adminHeader.adminHeader { padding: 18px 20px; gap: 10px; }
   .adminHeader nav { gap: 4px 16px; }
   .adminHeader nav a, .adminHeader nav button { display: inline-block; padding: 6px 0; }

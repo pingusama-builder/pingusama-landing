@@ -71,6 +71,7 @@ export default async function AuthorizePage({
       {library ? <>
         <ul>
           <li>按分類、關鍵字同收藏時間搜尋已同步嘅貼文</li>
+          <li>取得「書」分類嘅投稿參照，方便你要求 Dots 經 Pingu 提議加入 TBR</li>
           <li>讀取貼文同已保存嘅回覆。問到主圖時，Pingu 會優先將手機已同步嘅縮圖交畀 ChatGPT 同 Dots。未同步或查閱其他圖片時，先會向 Instagram 或 Facebook 圖片原站取圖，唔會分享簽名網址。</li>
         </ul>
         <strong>唔會提供私人筆記、回收筒或手機配對碼，亦唔可以改動任何收藏。</strong>
@@ -78,6 +79,7 @@ export default async function AuthorizePage({
       </> : <>
       <ul>
         <li>將燈工房提示詞同 Blog 文字稿送入私人待批箱</li>
+        <li>用 Threadsave 提供嘅參照，批量提議書目同主圖。你批准後先會公開到 Bench TBR。</li>
         <li>查詢呢個連接送出嘅稿件狀態</li>
         <li>瀏覽已公開嘅標題同網址代號</li>
       </ul>

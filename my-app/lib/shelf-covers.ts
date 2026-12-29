@@ -88,5 +88,8 @@ export async function prepareShelfCovers(shelf: ShelfData, previous: ShelfData, 
   const prepared = new Map<ShelfEntry,ShelfEntry>();
   // Advance deferred entries before retrying missing covers, without changing shelf order.
   for (const entry of [...entries].sort((a,b)=>pending(a)-pending(b))) prepared.set(entry,await prepare(entry));
-  return {currentlyReading:shelf.currentlyReading.map(e=>prepared.get(e)!),tbr:shelf.tbr.map(e=>prepared.get(e)!)};
+  return {
+    ...(shelf.tbrGeneration && { tbrGeneration: shelf.tbrGeneration }),
+    currentlyReading:shelf.currentlyReading.map(e=>prepared.get(e)!),tbr:shelf.tbr.map(e=>prepared.get(e)!),
+  };
 }

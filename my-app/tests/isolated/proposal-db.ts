@@ -31,5 +31,9 @@ export async function proposalDb() {
   const heroes = await readFile(new URL("../../supabase/migrations/20261229_threadsave_heroes.sql", import.meta.url), "utf8")
   await db.exec(heroes)
   await db.exec(heroes)
+  await db.exec(schema.slice(schema.indexOf("-- 7. Bench config"), schema.indexOf("-- 9.")))
+  const tbr = await readFile(new URL("../../supabase/migrations/20261229_tbr_proposals.sql", import.meta.url), "utf8")
+  await db.exec(tbr)
+  await db.exec(tbr)
   return db
 }

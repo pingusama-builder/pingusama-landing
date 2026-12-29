@@ -42,6 +42,8 @@ export interface ShelfEntry {
 }
 
 export interface ShelfData {
+  /** Changes when the inbox appends books. Never sent to the public shelf. */
+  tbrGeneration?: string;
   currentlyReading: ShelfEntry[];
   tbr: ShelfEntry[];
 }

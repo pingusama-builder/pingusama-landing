@@ -1,14 +1,16 @@
 import Link from "next/link"
+import { z } from "zod"
+import InboxRows from "@/components/proposals/InboxRows"
 import AdminHeader from "@/components/AdminHeader"
 import Footer from "@/components/Footer"
 import Connection from "@/components/proposals/Connection"
 import styles from "@/components/proposals/Inbox.module.css"
 import { requireAdmin } from "@/lib/auth"
 import { chatgptRedirect, currentClient, resource } from "@/lib/proposals/oauth"
-import { kindNames, statusNames, type ProposalStatus } from "@/lib/proposals/schema"
+import { statusNames, type ProposalStatus } from "@/lib/proposals/schema"
 import { listProposals, pageSize } from "@/lib/proposals/store"
 
-type Params = { status?: string; page?: string }
+type Params = { status?: string; page?: string; batch?: string }
 
 export default async function Inbox({ searchParams }: { searchParams: Promise<Params> }) {
   const admin = await requireAdmin()
@@ -16,10 +18,12 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<Pa
   const status: ProposalStatus = params.status && typeof params.status === "string" && Object.hasOwn(statusNames, params.status)
     ? params.status as ProposalStatus : "pending"
   const page = Math.max(1, Math.min(100000, Number.parseInt(params.page ?? "", 10) || 1))
-  const url = (n: number) => "/admin/proposals?status=" + status + "&page=" + n
+  const batch = z.uuid().safeParse(params.batch).data
+  const filter = batch ? "&batch=" + batch : ""
+  const url = (n: number) => "/admin/proposals?status=" + status + "&page=" + n + filter
   let loaded
   try {
-    loaded = await Promise.all([listProposals(admin.id, status, page), currentClient(admin.id)])
+    loaded = await Promise.all([listProposals(admin.id, status, page, batch), currentClient(admin.id)])
   } catch (e) {
     return <><AdminHeader /><main className={styles.inbox}>
       <h1>待批箱</h1>
@@ -40,16 +44,21 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<Pa
           </div>
           <Connection client={client} endpoint={resource()} redirectUri={chatgptRedirect} />
         </div>
+        {batch && <p className={styles.notice}>只顯示同一批 Bench TBR 書目。 <Link href={"/admin/proposals?status=" + status}>返回全部提案 →</Link></p>}
         <nav className={styles.tabs} aria-label="按狀態篩選">
           {Object.entries(statusNames).map(([key, label]) => (
             <Link key={key} aria-current={key === status ? "page" : undefined}
-              prefetch={false} href={"/admin/proposals?status=" + key}>
+              prefetch={false} href={"/admin/proposals?status=" + key + filter}>
               {label}{key === status && <span>{count}</span>}
             </Link>
           ))}
         </nav>
         <section className={styles.tray} aria-label={statusNames[status]}>
-          {rows.length === 0 ? (
+          <InboxRows key={url(page)} filtered={!!batch} rows={rows.map(row => ({ ...row,
+            date: new Date(row.received_at).toLocaleString("zh-HK", {
+              month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Hong_Kong",
+            }),
+          }))}>
             <div className={styles.empty}>
               <svg aria-hidden="true" width="70" height="56" viewBox="0 0 70 56" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
                 <path d="M7 17 35 2l28 15v34H7z" fill="var(--bg)" />
@@ -58,27 +67,10 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<Pa
                 <circle cx="35" cy="36" r="5" fill="var(--terracotta)" stroke="var(--terracotta-d)" />
               </svg>
               <h2>{page > 1 ? "呢一頁冇稿件" : status === "pending" ? "暫時冇待批稿件" : "暫時冇" + statusNames[status] + "嘅稿件"}</h2>
-              {status === "pending" && <p>{client ? "Dot 送到嘅燈工房同 Blog 稿件會喺呢度等你。" : "由「連接 Dot」開始，設定燈工房同 Blog 投稿。"}</p>}
+              {status === "pending" && <p>{batch ? "呢批書已經處理完，可以切換狀態查看結果。"
+                : client ? "Dots 提交嘅書目、燈工房同 Blog 稿件會喺呢度等你。" : "由「連接 Dot」開始，設定 Bench TBR、燈工房同 Blog 投稿。"}</p>}
             </div>
-          ) : (
-            <ul>
-              {rows.map((row) => (
-                <li key={row.id}>
-                  <Link prefetch={false} className={styles.letter} href={"/admin/proposals/" + row.id}>
-                    <span className={styles.kind} data-kind={row.kind}>{kindNames[row.kind]}</span>
-                    <span className={styles.label}>
-                      {!row.opened_at && <span className={styles.unread} aria-label="未讀" title="未讀" />}
-                      {row.label}
-                    </span>
-                    <time dateTime={row.received_at}>{new Date(row.received_at).toLocaleString("zh-HK", {
-                      month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Hong_Kong",
-                    })}</time>
-                    <span className={styles.arrow} aria-hidden="true">→</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
+          </InboxRows>
         </section>
         {(page > 1 || count > pageSize) && <nav className={styles.pager} aria-label="頁數">
           {page > 1 && <Link href={url(page - 1)}>← 上一頁</Link>}

@@ -15,7 +15,25 @@ export async function loadVault(): Promise<VaultData> {
 }
 
 export async function saveShelf(shelf: ShelfData): Promise<void> {
-  await saveToSupabase("shelf", shelf);
+  // A long-running cover lookup or an editor left open across a TBR approval
+  // must not replace the new books with its old snapshot.
+  const client = createServiceClient();
+  const change = { key: "shelf", data: shelf, updated_at: new Date().toISOString() };
+  const update = client.from("bench").update(change).eq("key", "shelf");
+  const guarded = shelf.tbrGeneration
+    ? update.eq("data->>tbrGeneration", shelf.tbrGeneration)
+    : update.is("data->>tbrGeneration", null);
+  const { data, error } = await guarded.select("key").maybeSingle();
+  if (error) throw new Error("未能儲存書架，請稍後再試。");
+  if (data) return;
+  if (!shelf.tbrGeneration) {
+    // Preserve first-time setup without overwriting an existing shelf.
+    const created = await client.from("bench")
+      .upsert(change, { onConflict: "key", ignoreDuplicates: true }).select("key").maybeSingle();
+    if (created.error) throw new Error("未能建立書架，請稍後再試。");
+    if (created.data) return;
+  }
+  throw new Error("待批箱已加入新書。請先保留未儲存嘅修改，重新載入書架再試。");
 }
 
 export async function readShelfSnapshot(): Promise<{ shelf: ShelfData; updatedAt: string | null }> {

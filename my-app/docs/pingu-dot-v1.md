@@ -5,7 +5,7 @@ Dot 負責送稿。你登入 Pingu 後，可預覽、編輯、擱置、拒絕或
 ## 上線前
 
 1. 確認部署指向 Pingu 原有 Supabase 專案，已經有 `posts`、`tinker_entries` 同使用 `app_metadata.role = admin` 嘅帳戶。喺 SQL Editor 執行 [20261228_pingu_proposals.sql](../supabase/migrations/20261228_pingu_proposals.sql)。呢份 migration 可以重複執行，唔會建立示範稿件。
-2. 用原有 Next.js 部署方式發佈。預設正式站係 `https://pingu-tinkering.vercel.app`。如果用其他網域，將 `PINGU_MCP_ORIGIN` 設成實際 HTTPS origin，唔好加 `/mcp`。管理員授權同 MCP 要用同一網域。
+2. 加入書目功能前，先確認 `bench`、`books`、[Threadsave 同步同唯讀連接](threadsave-dots.md) 及主圖 migration 已就緒。執行 [20261229_tbr_proposals.sql](../supabase/migrations/20261229_tbr_proposals.sql)，再發佈網站。原有 OAuth scope 同網址保持不變。預設正式站係 `https://pingu-tinkering.vercel.app`。如果用其他網域，將 `PINGU_MCP_ORIGIN` 設成實際 HTTPS origin，唔好加 `/mcp`。管理員授權同 MCP 要用同一網域。
 3. 確認以下路徑可由外部經 HTTPS 到達。Vercel 保護頁或互動式驗證會阻止插件連接。
 
 | 路徑 | 預期結果 |
@@ -26,8 +26,8 @@ Pingu 使用本身嘅 OAuth 授權碼同可撤銷 token。Supabase Auth 用嚟�
 3. Registration method 揀 **User-Defined OAuth Client**。預設回調係 `https://chatgpt.com/connector_platform_oauth_redirect`。如果 ChatGPT 顯示 `https://chatgpt.com/connector/oauth/{callback_id}`，請將完整網址填入 Pingu。核對實際網址先撳「建立投稿憑證」。
 4. 將 Pingu 嘅 Client ID 同只顯示一次嘅 Client Secret 直接填入 ChatGPT 嘅 OAuth 設定。Token endpoint auth method 揀 **client_secret_basic**，勿沿用 `none`。核對 scope 只有 `pingu.proposals`，Auth URL、Token URL、Resource 分別係正式站嘅 `/oauth/authorize`、`/oauth/token`、`/mcp`。DCR 同 CIMD 未提供係預期行為。
 5. 閱讀風險提示，確認只連接自己信任嘅 Pingu，揀 **Create as a plugin** → **Connect Pingu**。收起 Pingu 憑證視窗。密鑰唔好存入瀏覽器密碼庫、對話、截圖、日誌、代碼或長期記憶。
-6. 如果同一個瀏覽器已登入 Pingu 管理員，核對三項權限先撳「允許投稿」。如果管理員喺另一個視窗，跟下面「跨視窗確認」完成授權。確認返回同一個 ChatGPT 帳戶。如插件仍顯示 **Install** 或 **Connect**，完成相應步驟。功能會受帳戶、工作區同工具權限限制。
-7. 先叫 Dot 用 `list_published_content`，傳入 `kind=tinker` 同 `limit=1` 驗證讀取。核對下方四個工具可用，再由用戶決定首次投稿。正式測試可以用以下指令。
+6. 如果同一個瀏覽器已登入 Pingu 管理員，核對權限先撳「允許投稿」。如果管理員喺另一個視窗，跟下面「跨視窗確認」完成授權。確認返回同一個 ChatGPT 帳戶。如插件仍顯示 **Install** 或 **Connect**，完成相應步驟。功能會受帳戶、工作區同工具權限限制。
+7. 先叫 Dot 用 `list_published_content`，傳入 `kind=tinker` 同 `limit=1` 驗證讀取。核對下方五個工具可用，再由用戶決定首次投稿。正式測試可以用以下指令。
 
 > 用 Pingu 嘅 propose_tinker 送一份測試稿。request_id 用 first-lamp-001，topic 係「第一盞燈」，prompt 係「如果今日只可以保留一個值得繼續思考嘅問題，你會揀邊一個？點解？」，harness 用 OpenAI Dot。收到回條後，用 get_proposal_status 核對狀態，回覆我 proposal_id 同 status。只投稿，唔好登入網站後台。
 
@@ -56,10 +56,25 @@ Pingu 使用本身嘅 OAuth 授權碼同可撤銷 token。Supabase Auth 用嚟�
 | --- | --- |
 | `propose_tinker` | 必填 `topic`、`prompt`，可加 `project`、`harness` |
 | `propose_blog` | 必填 `title`、`content_markdown`，可加 `excerpt`、`category`、`tags`。用純文字 Markdown，唔好加 frontmatter、圖片或附件 |
+| `propose_tbr` | `books` 陣列，每次 1 至 20 本。每本必填 `book_ref` 同 `title`，可提供 `authors` 陣列、`publisher`、`isbn`、`cover`、`private_note` 同 `request_id` |
 | `get_proposal_status` | 傳入 `proposal_id`，只回傳同一連接嘅收據資料 |
 | `list_published_content` | 傳入 `kind`，即 `blog` 或 `tinker`。只列公開標題同 slug，可按 `next_offset` 翻頁 |
 
-兩種投稿都可加私人 `source`、`private_note` 同 `request_id`。重試時沿用原有 ID 同內容。冇指定 ID 會按內容去重。每個連接每小時最多接收 30 份新稿。新稿一律係 `pending`。Dot 無法取得私人草稿、原始來源同編輯紀錄。
+燈工房同 Blog 投稿可加私人 `source`、`private_note` 同 `request_id`。書目來源由 Pingu 經參照核對。重試時沿用原有 ID 同內容。冇指定 ID 會按內容去重。每個連接每小時最多接收 30 份新稿，每本書計一份。新稿一律係 `pending`。Pingu 投稿工具唔會交出私人草稿、原始來源同編輯紀錄。
+
+## 由 Threadsave 提議加入 Bench TBR
+
+喺同一個 Dot 接通 Threadsave 同 Pingu。用日常講法就得。
+
+> 幫我睇吓 Threadsave「書」分類最近收藏嗰五篇，認到嘅書連書封一批送去 Pingu 待批。冇封面都照提，唔肯定嘅講返我知。
+
+1. Dots 喺「書」搜尋，按需要睇原文同已同步主圖。每本書一項，同帖多本可用同一個 `book_ref`。只填有根據嘅書目資料，唔好將發帖人當成作者。唔收封面網址、圖片檔案或手機憑證。
+2. 主圖係該書單獨正面封面就選 `flat-front`，係單本書嘅清楚實物照就選 `product-photo`。截圖、合照、私人內容、未同步或者睇唔清楚一律用 `none` 或省略。冇圖一樣可以入書架。
+3. 按 `items[].index`（由 0 開始）逐本對照結果。新收據有 `batch_id`、`proposal_id`、`status`。重試同已待批書目分別標示 `retry`、`already_proposed`。見到 `refresh_source` 要重讀收藏，`no_thumbnail` 可移除封面再提，`invalid_isbn` 要更正或省略，`on_shelf` 代表 Reading 或 TBR 已有該書。書架上限共 100 本。
+4. 去[待批箱](https://pingu-tinkering.vercel.app/admin/proposals)按書名逐本預覽、編輯、擱置、拒絕或批准。「睇同批」可篩選同一批，再勾選或全選，按「批量批准」核對每張相先確認。只會批准所選待批版本。重複、來源移除、換圖、超額或版本變動會逐本提示，其他合資格書目可照常加入。
+5. 批准先將書目同獲選嘅整張 JPEG 公開。公開副本有獨立 ID，移去 Reading 會保留，刪除私人收藏亦唔會撤回已公開圖片。喺 Bench 換圖或移除書目先會清理相應副本。貼文連結、私人備註及主圖版本唔會放上書架。舊嘅書架編輯頁如遇上新批核，請保留修改後重新載入。
+
+如果 Dot 只搵到四個 Pingu 工具，先核對目標 Dot 有冇啟用兩個插件，再更新現有 Pingu 插件嘅工具清單。唔使重建手機配對或重新上載圖片。讀取同投稿仍由兩套獨立授權處理。
 
 開稿後會記為已讀。編輯後先「儲存並預覽」，再撳「批准發佈」同「確認發佈」。燈工房只會公開你另外填嘅「公開來源註解」。擱置嘅稿件要先移回待批。拒絕會保留私人紀錄，結束本次審批。已發佈內容再有修改，可用原有 Blog 或燈工房編輯器。
 
@@ -76,7 +91,7 @@ Pingu 使用本身嘅 OAuth 授權碼同可撤銷 token。Supabase Auth 用嚟�
 
 ```powershell
 npm ci
-npm test -- tests/unit/proposal-admin.test.ts tests/unit/proposal-mcp.test.ts tests/unit/proposal-sql.test.ts --maxWorkers=2
+npm test -- tests/unit/proposal-admin.test.ts tests/unit/proposal-mcp.test.ts tests/unit/proposal-sql.test.ts tests/unit/tbr-proposals.test.ts --maxWorkers=2
 npx tsc --noEmit
 ```
 

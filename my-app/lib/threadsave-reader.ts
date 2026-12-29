@@ -59,11 +59,14 @@ function imageInfo(a: SavedThread, heroes?: HeroIndex | null) {
   return { image_links: images.length, hero_image: past ? "link_only_expiry_hint_passed" : "link_only" }
 }
 
+export type ReaderIndex = HeroIndex & { bookRefs?: Record<string, string> }
 // Project only the fields covered by the read consent. No raw archive, notes,
 // tracking parameters, device identifiers or media URLs go to the client.
-function summary(a: SavedThread, heroes?: HeroIndex | null) {
+function summary(a: SavedThread, heroes?: ReaderIndex | null) {
   return {
     archive_code: a.code, category: a.category, starred: a.starred, url: permalink(a.url),
+    ...(a.category === "書" && heroes?.bookRefs && Object.hasOwn(heroes.bookRefs, a.code)
+      ? { book_ref: heroes.bookRefs[a.code] } : {}),
     author: root(a)?.username || null, saved_at: a.savedAt ? new Date(a.savedAt).toISOString() : null,
     saved_date_hk: localDay(a.savedAt), saved_replies: a.posts.length - (root(a) ? 1 : 0),
     ...imageInfo(a, heroes), text_source: root(a)?.text?.trim() ? "post" : a.preview.trim() ? "preview" : "link_only",

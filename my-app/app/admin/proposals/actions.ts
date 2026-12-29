@@ -6,10 +6,45 @@ import { z } from "zod"
 import { requireAdmin } from "@/lib/auth"
 import { approveWindowPairing, disconnectClient, pairingOrigin, registerClient, threadsaveOAuth } from "@/lib/proposals/oauth"
 import { InvalidDraft } from "@/lib/proposals/prepare"
-import { reviewInput, type ReviewInput } from "@/lib/proposals/schema"
-import { markOpened, reviewProposal } from "@/lib/proposals/store"
+import { reviewInput, tbrApprovals, type ReviewInput, type TbrApproval } from "@/lib/proposals/schema"
+import { approveTbr, markOpened, reviewProposal } from "@/lib/proposals/store"
 
 const inbox = "/admin/proposals"
+
+function reviewError(code: string | undefined) {
+  switch (code) {
+    case "stale": return "呢份提案已經更新，請重新載入再確認。"
+    case "on_shelf": return "Reading 或 TBR 已有呢本書，原有書目同備註會保留。"
+    case "source_changed": return "來源已經唔喺 Threadsave「書」分類，請重新核對收藏。"
+    case "cover_changed": return "原本嘅封面已失效。請編輯選擇唔用封面，或者重新投稿。"
+    case "shelf_full": return "書架已達 100 本，請先整理書架。"
+    case "shelf_unavailable": return "未能讀取書架，請稍後再試。"
+    default: return "未能完成操作，請確認提案狀態。"
+  }
+}
+
+function refreshShelf() {
+  revalidatePath("/")
+  revalidatePath("/admin/bench")
+}
+
+export async function approveTbrAction(items: TbrApproval[]) {
+  const admin = await requireAdmin()
+  const parsed = tbrApprovals.safeParse(items)
+  if (!parsed.success) return { ok: false, error: "請選擇 1 至 20 本待批書目。" } as const
+  try {
+    const results = await approveTbr(admin.id, parsed.data)
+    const approved = results.filter(item => "status" in item)
+    revalidatePath(inbox)
+    for (const { id } of results) revalidatePath(inbox + "/" + id)
+    if (approved.length) refreshShelf()
+    return { ok: true, items: results.map(item => ({
+      id: item.id, error: "error" in item ? reviewError(item.error) : null,
+    })) } as const
+  } catch {
+    return { ok: false, error: "未能確認批核結果，請重新載入待批箱核對。" } as const
+  }
+}
 
 export async function markReadAction(id: string) {
   const admin = await requireAdmin()
@@ -31,14 +66,14 @@ export async function reviewAction(input: ReviewInput) {
     const result = await reviewProposal(admin.id, parsed.data)
     if ("error" in result) {
       const stale = result.error === "stale"
-      return { ok: false, stale, error: stale
-        ? "呢份稿已經喺另一頁更新，請重新載入再確認。"
-        : "未能完成操作，請確認稿件狀態。" } as const
+      return { ok: false, stale, error: reviewError(result.error) } as const
     }
     revalidatePath(inbox)
     revalidatePath(inbox + "/" + parsed.data.id)
     if (result.status === "published") {
-      if (result.kind === "blog") {
+      if (result.kind === "tbr") {
+        refreshShelf()
+      } else if (result.kind === "blog") {
         revalidatePath("/")
         revalidatePath("/blog")
         revalidatePath("/blog/" + result.slug)

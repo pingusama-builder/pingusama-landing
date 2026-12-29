@@ -32,7 +32,7 @@ describe("Pingu PostgreSQL boundary", () => {
     const { rows } = await db.query("SELECT relrowsecurity FROM pg_class WHERE relname IN ('content_proposals','pingu_mcp_grants','pingu_mcp_clients')")
     expect(rows).toEqual(Array(3).fill({ relrowsecurity: true }))
     const procs = await db.query<{ proconfig: string[] }>("SELECT proconfig FROM pg_proc WHERE proname LIKE 'pingu_%'")
-    expect(procs.rows).toHaveLength(3)
+    expect(procs.rows).toHaveLength(5)
     for (const fn of procs.rows) expect(fn.proconfig[0]).toMatch(/^search_path=/)
     for (const role of ["anon", "authenticated"]) {
       await db.exec("SET ROLE " + role)

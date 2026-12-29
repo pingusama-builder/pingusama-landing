@@ -22,5 +22,8 @@ function entry(input: ShelfEntry): ShelfEntry {
 }
 export function validateShelf(shelf: ShelfData): ShelfData {
   if (!Array.isArray(shelf.currentlyReading) || !Array.isArray(shelf.tbr) || shelf.currentlyReading.length + shelf.tbr.length > 100) throw new Error("書架資料無效或超過 100 本。");
-  return {currentlyReading:shelf.currentlyReading.map(entry),tbr:shelf.tbr.map(entry)};
+  return {
+    ...(shelf.tbrGeneration && { tbrGeneration: shelf.tbrGeneration }),
+    currentlyReading:shelf.currentlyReading.map(entry),tbr:shelf.tbr.map(entry),
+  };
 }

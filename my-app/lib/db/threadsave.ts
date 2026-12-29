@@ -1,5 +1,21 @@
 import { createServiceClient } from '@/lib/supabase/server';
 import type { HeroIndex, ThreadsaveRepository } from '@/lib/threadsave-sync';
+import { heroVersion } from '@/lib/threadsave-library';
+
+// Only the read-authorized MCP server adds these references to book results.
+// Never mix a changed thumbnail with an earlier search or break ordinary reads.
+export async function bookRefs(owner: string, acceptedAt: string, heroes: HeroIndex): Promise<Record<string, string>> {
+  try {
+    const { data, error } = await createServiceClient().rpc('threadsave_tbr_refs', {
+      p_owner: owner, p_accepted_at: acceptedAt,
+    });
+    if (error || !data) return {};
+    const sources = data as Record<string, { ref: string; version: string | null }>;
+    return Object.fromEntries(Object.entries(sources)
+      .filter(([code, s]) => s.version === (heroVersion(heroes, code) ?? null))
+      .map(([code, s]) => [code, s.ref]));
+  } catch { return {}; }
+}
 
 export async function heroPaired(keyHash: string): Promise<boolean> {
   const { data, error } = await createServiceClient().rpc('threadsave_hero_paired', { p_key_hash: keyHash });

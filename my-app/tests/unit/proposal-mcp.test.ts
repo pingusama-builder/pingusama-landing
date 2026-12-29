@@ -223,7 +223,7 @@ describe("Pingu OAuth and stateless MCP", () => {
     await client.connect(transport(provider))
     try {
       const { tools } = await client.listTools()
-      expect(tools.map((t) => t.name).sort()).toEqual(["get_proposal_status", "list_published_content", "propose_blog", "propose_tinker"])
+      expect(tools.map((t) => t.name).sort()).toEqual(["get_proposal_status", "list_published_content", "propose_blog", "propose_tbr", "propose_tinker"])
       for (const tool of tools) {
         expect(tool.annotations?.readOnlyHint).toBe(!tool.name.startsWith("propose_"))
         expect(tool._meta?.securitySchemes).toEqual([{ type: "oauth2", scopes: [scope] }])
