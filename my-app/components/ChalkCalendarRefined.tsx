@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Script from 'next/script';
+import { chooseYear, hongKongToday, indexCalendar } from '@/lib/chalk-calendar';
 import type { Stroke } from '@/lib/chalk-sync';
 import styles from './ChalkCalendarRefined.module.css';
 
@@ -29,7 +30,7 @@ const COLORS = ['#2f6b4f', '#2055c7'];
 const colorFor = (slot: number) => COLORS[slot - 1] ?? COLORS[0];
 const detailsAt = (habit: PublicHabit, version: number) =>
     version > 0 ? habit.refinements[version - 1]?.particulars ?? habit.particulars : habit.particulars;
-const dayLabel = (day: string) => Number(day.slice(5, 7)) + '月' + Number(day.slice(8, 10)) + '日';
+const dayLabel = (day: string) => day.slice(0, 4) + '年' + Number(day.slice(5, 7)) + '月' + Number(day.slice(8, 10)) + '日';
 const dateFor = (year: number, month: number, day: number) =>
     year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
 
@@ -39,7 +40,7 @@ async function fetchCalendar(): Promise<Data> {
     return response.json();
 }
 
-function drawMarks(host: HTMLElement, data: Data) {
+function drawMarks(host: HTMLElement, byDay: Map<string, PublicMark[]>) {
     host.querySelectorAll<HTMLCanvasElement>('canvas[data-day]').forEach(canvas => {
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
@@ -49,8 +50,7 @@ function drawMarks(host: HTMLElement, data: Data) {
         canvas.width = Math.round(size * dpr);
         canvas.height = Math.round(size * dpr);
         ctx.scale(dpr, dpr);
-        const marks = data.rows.filter(row => row.day === canvas.dataset.day)
-            .sort((a, b) => a.habit_slot - b.habit_slot);
+        const marks = byDay.get(canvas.dataset.day!) ?? [];
         marks.forEach((row, index) => {
             const paired = marks.length === 2;
             const edge = paired ? size * 0.49 : size * 0.78;
@@ -63,13 +63,11 @@ function drawMarks(host: HTMLElement, data: Data) {
     });
 }
 
-function DayDetails({ day, data }: { day: string; data: Data }) {
-    const rows = data.rows.filter(row => row.day === day)
-        .sort((a, b) => a.habit_slot - b.habit_slot);
+function DayDetails({ day, habits, rows }: { day: string; habits: PublicHabit[]; rows: PublicMark[] }) {
     return <aside className={styles.dayDetails} aria-live="polite">
         <h3>{dayLabel(day)} · {rows.length ? '有做到' : '未有 X'}</h3>
         {rows.length ? rows.map(row => {
-            const habit = data.habits.find(item => item.key === row.habit_key);
+            const habit = habits.find(item => item.key === row.habit_key);
             if (!habit) return null;
             const previous = row.version > 0
                 ? detailsAt(habit, row.version - 1) : '';
@@ -84,6 +82,11 @@ function DayDetails({ day, data }: { day: string; data: Data }) {
     </aside>;
 }
 
+function revealMonth(host: HTMLElement | null, month: number) {
+    host?.querySelector<HTMLElement>('[data-month="' + month + '"]')
+        ?.scrollIntoView({ block: 'start', behavior: 'instant' });
+}
+
 export default function ChalkCalendar() {
     const [data, setData] = useState<Data | null>(null);
     const [error, setError] = useState(false);
@@ -91,12 +94,45 @@ export default function ChalkCalendar() {
     const [ready, setReady] = useState(false);
     const [scriptError, setScriptError] = useState(false);
     const [selectedDay, setSelectedDay] = useState<string | null>(null);
+    const [selectedYear, setSelectedYear] = useState<number | null>(null);
+    const [today, setToday] = useState(() => hongKongToday());
     const host = useRef<HTMLElement>(null);
+    const index = useMemo(() => data?.published ? indexCalendar(data) : null, [data]);
+    const { year, years } = index ? chooseYear(index, today.year, selectedYear)
+        : { year: today.year, years: [] };
+    const marked = index?.daysMarked.get(year) ?? 0;
+
+    function changeYear(next: number) {
+        setSelectedDay(null);
+        setSelectedYear(next);
+    }
+
+    // Keep a tab left open over midnight in step with Hong Kong, without
+    // requesting the user's published data again until an explicit refresh.
+    useEffect(() => {
+        const update = () => {
+            const next = hongKongToday();
+            setToday(old => old.year === next.year && old.month === next.month && old.day === next.day ? old : next);
+        };
+        const timer = window.setInterval(update, 60_000);
+        document.addEventListener('visibilitychange', update);
+        window.addEventListener('pageshow', update);
+        return () => {
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', update);
+            window.removeEventListener('pageshow', update);
+        };
+    }, []);
 
     async function refresh() {
         setLoading(true);
         setError(false);
-        try { setData(await fetchCalendar()); }
+        try {
+            const next = await fetchCalendar();
+            setData(next);
+            setSelectedDay(null);
+            if (!next.published) setSelectedYear(null);
+        }
         catch { setError(true); }
         finally { setLoading(false); }
     }
@@ -108,24 +144,17 @@ export default function ChalkCalendar() {
         return () => { active = false; };
     }, []);
     useEffect(() => {
-        if (!data?.published) return;
-        const parts = new Intl.DateTimeFormat('en-US', {
-            timeZone: 'Asia/Hong_Kong', year: 'numeric', month: 'numeric',
-        }).formatToParts(new Date());
-        const year = Number(parts.find(part => part.type === 'year')?.value);
-        const month = Number(parts.find(part => part.type === 'month')?.value);
-        if (data.year !== year) return;
-        const frame = requestAnimationFrame(() => host.current?.querySelector<HTMLElement>(
-            '[data-month="' + month + '"]')?.scrollIntoView({ block: 'start', behavior: 'instant' }));
+        if (!data?.published || year !== today.year) return;
+        const frame = requestAnimationFrame(() => revealMonth(host.current, today.month));
         return () => cancelAnimationFrame(frame);
-    }, [data]);
+    }, [data, year, today.year, today.month]);
     useEffect(() => {
-        if (!data || !ready || !host.current) return;
-        const draw = () => { if (host.current) drawMarks(host.current, data); };
+        if (!index || !ready || !host.current) return;
+        const draw = () => { if (host.current) drawMarks(host.current, index.byDay); };
         draw();
         window.addEventListener('resize', draw);
         return () => window.removeEventListener('resize', draw);
-    }, [data, ready]);
+    }, [index, ready, year]);
 
     return <main lang="zh-Hant" className={styles.page} ref={host}>
         <Script src="/chalk-days/chalk.js" onReady={() => setReady(true)} onError={() => setScriptError(true)} />
@@ -134,7 +163,7 @@ export default function ChalkCalendar() {
         <p>每一筆，都係有做到嘅一日。</p>
         <div className={styles.legend}>{data?.habits.map(habit =>
             <span key={habit.key}><b style={{ color: colorFor(habit.slot) }}>×</b> {habit.name}</span>)}</div>
-        <p className={styles.meta}>每日筆記只留喺手機。{data?.publishedAt &&
+        <p className={styles.meta}>每日筆記同自由曆只留喺手機。{data?.publishedAt &&
             <>最後公開：<time dateTime={data.publishedAt}>{new Date(data.publishedAt).toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' })}（香港時間）</time></>}</p>
         <button className={styles.refresh} onClick={() => void refresh()} disabled={loading}>
             {loading ? '讀取中…' : '重新整理'}
@@ -142,7 +171,7 @@ export default function ChalkCalendar() {
         {scriptError && <p role="alert" className={styles.error}>手繪顯示未能載入，請重新載入此頁。</p>}
         {error && <p role="alert" className={styles.error}>暫時讀唔到最新月曆，請稍後再試。{data && '以下保留上次讀到嘅記錄。'}</p>}
         {!loading && !error && !data?.published && <p className={styles.empty}>月曆暫時未公開。</p>}
-        {data?.published && <>
+        {data?.published && index && <>
             <div className={styles.habits}>{data.habits.map(habit => {
                 const latest = habit.refinements.at(-1);
                 return <section className={styles.habitCard} key={habit.key}>
@@ -156,31 +185,41 @@ export default function ChalkCalendar() {
                     </details>}
                 </section>;
             })}</div>
+            <nav className={styles.yearNav} aria-label="年曆">
+                <select aria-label="年份" value={year} onChange={event => changeYear(Number(event.target.value))}>
+                    {years.map(y => <option key={y} value={y}>{y}年</option>)}
+                </select>
+                <span role="status">{marked ? marked + ' 日有記錄' : '呢年未有記錄'}</span>
+                <button type="button" onClick={() => {
+                    changeYear(today.year);
+                    if (year === today.year) revealMonth(host.current, today.month);
+                }}>今個月</button>
+            </nav>
             <div className={styles.months}>{Array.from({ length: 12 }, (_, m) => {
                 const month = m + 1;
-                const lead = new Date(Date.UTC(data.year, m, 1)).getUTCDay();
-                const count = new Date(Date.UTC(data.year, month, 0)).getUTCDate();
-                const pickedHere = selectedDay?.startsWith(data.year + '-' + String(month).padStart(2, '0') + '-');
-                return <section key={month} data-month={month} className={styles.month} aria-label={data.year + '年' + month + '月'}>
-                    <h2>{month}月 <small>{data.year}</small></h2>
+                const lead = new Date(Date.UTC(year, m, 1)).getUTCDay();
+                const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
+                const pickedHere = selectedDay?.startsWith(year + '-' + String(month).padStart(2, '0') + '-');
+                return <section key={year + '-' + month} data-month={month} className={styles.month} aria-label={year + '年' + month + '月'}>
+                    <h2><small>{year}年</small> {month}月</h2>
                     <div className={styles.grid}>
                         {'日一二三四五六'.split('').map(weekday => <span className={styles.weekday} key={weekday}>{weekday}</span>)}
                         {Array.from({ length: lead }, (_, i) => <span key={'blank' + i} />)}
                         {Array.from({ length: count }, (_, i) => {
-                            const day = dateFor(data.year, month, i + 1);
-                            const marks = data.rows.filter(row => row.day === day);
+                            const day = dateFor(year, month, i + 1);
+                            const marks = index.byDay.get(day) ?? [];
                             const names = marks.map(row => data.habits.find(habit => habit.key === row.habit_key)?.name).filter(Boolean).join('、');
                             return <button key={day} type="button" className={styles.day} aria-pressed={selectedDay === day}
-                                aria-label={month + '月' + (i + 1) + '日：' + (names || '未有記錄')}
+                                aria-current={year === today.year && month === today.month && i + 1 === today.day ? 'date' : undefined}
+                                aria-label={dayLabel(day) + '：' + (names || '未有記錄')}
                                 onClick={() => setSelectedDay(day)}>
                                 <span className={styles.date}>{i + 1}</span><canvas data-day={day} aria-hidden="true" />
                             </button>;
                         })}
                     </div>
-                    {pickedHere && selectedDay && <DayDetails day={selectedDay} data={data} />}
+                    {pickedHere && selectedDay && <DayDetails day={selectedDay} habits={data.habits} rows={index.byDay.get(selectedDay) ?? []} />}
                 </section>;
             })}</div>
-            {!data.rows.length && <p className={styles.empty}>已公開月曆，仲未有手繪記錄。</p>}
         </>}
     </main>;
 }

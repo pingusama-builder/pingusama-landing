@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { hongKongToday, publicYear } from './chalk-calendar';
 export type Stroke = {
     pts: number[][];
     w: number;
@@ -26,7 +27,7 @@ export type Snapshot = {
     device_id: string;
     revision: number;
     published: boolean;
-    year: 2026;
+    year: number;
     habits: Habit[];
     rows: Mark[];
 };
@@ -48,15 +49,21 @@ const particulars = (x: unknown, empty = false): string => {
     return s;
 };
 const int = (x: unknown, min: number, max: number): number => typeof x === 'number' && Number.isSafeInteger(x) && x >= min && x <= max ? x : fail();
-function date(x: unknown) { const s = text(x, 10); if (!/^2026-\d{2}-\d{2}$/.test(s) || !Number.isFinite(Date.parse(s)) || new Date(s).toISOString().slice(0, 10) !== s)
+function date(x: unknown) { const s = text(x, 10); if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(s) || !Number.isFinite(Date.parse(s)) || new Date(s).toISOString().slice(0, 10) !== s)
     fail(); return s; }
-function timestamp(x: unknown) { const s = text(x, 40); if (!/^\d{4}-\d\d-\d\dT/.test(s) || !Number.isFinite(Date.parse(s))) fail(); return s; }
+function timestamp(x: unknown) {
+    const s = text(x, 40);
+    date(s.slice(0, 10)); // Date.parse alone rolls 2100-02-29 forward to March.
+    if (s[10] !== 'T' || !Number.isFinite(Date.parse(s))) fail();
+    return s;
+}
 function list(x: unknown, max: number): unknown[] { return Array.isArray(x) && x.length <= max ? x : fail(); }
 export function validateSnapshot(input: unknown): Snapshot {
     const x = obj(input);
     keys(x, ['schema', 'device_id', 'revision', 'published', 'year', 'habits', 'rows']);
-    if ((x.schema !== 1 && x.schema !== 2) || x.year !== 2026 || typeof x.published !== 'boolean')
+    if ((x.schema !== 1 && x.schema !== 2) || typeof x.published !== 'boolean')
         fail();
+    const year = int(x.year, 1000, 9999);
     const schema = x.schema;
     const device = text(x.device_id, 64);
     if (!/^[a-zA-Z0-9_-]+$/.test(device))
@@ -69,7 +76,7 @@ export function validateSnapshot(input: unknown): Snapshot {
         if (schema === 1) return base;
         const first = particulars(h.particulars, true);
         let previous = first;
-        const refinements = list(h.refinements, 365).map(raw => {
+        const refinements = list(h.refinements, 4096).map(raw => {
             const r = obj(raw); keys(r, ['particulars', 'at']);
             const detail = particulars(r.particulars);
             if (detail === previous) fail();
@@ -80,7 +87,9 @@ export function validateSnapshot(input: unknown): Snapshot {
     });
     const seen = new Set<string>();
     let points = 0;
-    const rows = list(x.rows, 730).map(raw => {
+    // The body and geometry budgets still apply to the entire snapshot.
+    // Avoid a second, calendar-dependent cap (two habits in a leap year already need 732).
+    const rows = list(x.rows, 20_000).map(raw => {
         const r = obj(raw);
         keys(r, schema === 1 ? ['device_id', 'habit_key', 'habit_slot', 'day', 'marked_at', 'strokes'] : ['device_id', 'habit_key', 'habit_slot', 'day', 'marked_at', 'strokes', 'version']);
         const h = habits.find(h => h.key === r.habit_key && h.slot === r.habit_slot);
@@ -103,13 +112,20 @@ export function validateSnapshot(input: unknown): Snapshot {
     });
     if (!x.published && (habits.length || rows.length))
         fail();
-    return { schema, device_id: device, revision, published: x.published, year: 2026, habits, rows };
+    return { schema, device_id: device, revision, published: x.published, year, habits, rows };
 }
-export function publicCalendar(row: StoredCalendar | null) { return { published: row?.published === true, year: 2026, publishedAt: row?.accepted_at ?? null,
-    habits: row?.published ? row.payload.habits.map(h => ({ key: h.key, slot: h.slot, name: h.name, since: h.since,
-        particulars: h.particulars ?? '', refinements: h.refinements ?? [] })) : [],
-    rows: row?.published ? row.payload.rows.map(r => ({ habit_key: r.habit_key, habit_slot: r.habit_slot, day: r.day, strokes: r.strokes,
-        version: r.version ?? 0 })) : [] }; }
+export function publicCalendar(row: StoredCalendar | null) {
+    const snapshot = row?.published ? row.payload : null;
+    return {
+        published: snapshot !== null,
+        year: snapshot ? publicYear(snapshot) : hongKongToday().year,
+        publishedAt: row?.published ? row.accepted_at : null,
+        habits: snapshot?.habits.map(h => ({ key: h.key, slot: h.slot, name: h.name, since: h.since,
+            particulars: h.particulars ?? '', refinements: h.refinements ?? [] })) ?? [],
+        rows: snapshot?.rows.map(r => ({ habit_key: r.habit_key, habit_slot: r.habit_slot, day: r.day,
+            strokes: r.strokes, version: r.version ?? 0 })) ?? [],
+    };
+}
 export const digest = (s: string) => createHash('sha256').update(s).digest('hex');
 export interface CalendarRepository {
     read(): Promise<StoredCalendar | null>;
@@ -156,7 +172,7 @@ export function makeHandlers(repo: CalendarRepository) {
             }
             try {
                 const result = await repo.publish(digest(match[1]), p, digest(JSON.stringify(p)));
-                return result.status === 200 ? reply({ revision: result.revision, accepted_at: result.accepted_at, published: result.published }) : reply({ error: result.status === 401 ? 'Unauthorized' : 'Calendar revision conflict' }, result.status);
+                return result.status === 200 ? reply({ revision: result.revision, accepted_at: result.accepted_at, published: result.published }) : reply({ error: result.status === 401 ? 'Unauthorized' : result.status === 400 ? 'Invalid calendar' : 'Calendar revision conflict' }, result.status);
             }
             catch {
                 return reply({ error: 'Sync unavailable; retry later' }, 503);
